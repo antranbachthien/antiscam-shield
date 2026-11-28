@@ -1,0 +1,18 @@
+# Biến môi trường & khóa bí mật
+.env
+
+# Môi trường ảo Python
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Hệ điều hành & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

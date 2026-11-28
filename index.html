@@ -1,0 +1,2099 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Anti-Scam Shield — Lá chắn chống lừa đảo &amp; cấp cứu tài chính</title>
+  <!-- Google Font tiếng Việt sắc nét chuẩn Fintech -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              900: '#0F172A',
+              800: '#1E293B',
+              700: '#334155',
+            },
+            momo: {
+              600: '#A50064',
+              500: '#D82D8B',
+              100: '#FCE7F3',
+              50: '#FDF2F8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.28s ease-out forwards;
+    }
+
+    /* Chế độ in / lưu PDF: chỉ in duy nhất khung đơn hành chính A4 */
+    #printDocumentArea {
+      display: none;
+    }
+    @media print {
+      body > *:not(#printDocumentArea) {
+        display: none !important;
+      }
+      #printDocumentArea {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 16mm 18mm !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-family: "Times New Roman", Times, serif !important;
+        font-size: 13pt !important;
+        line-height: 1.6 !important;
+      }
+      #printDocumentTitle {
+        font-size: 15pt !important;
+        font-weight: bold !important;
+        text-align: center !important;
+        margin-bottom: 12pt !important;
+        text-transform: uppercase !important;
+      }
+      #printDocumentBody {
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col antialiased overflow-x-hidden selection:bg-pink-100 selection:text-pink-900">
+
+  <!-- ====================================================================== -->
+  <!-- HEADER CỐ ĐỊNH                                                         -->
+  <!-- ====================================================================== -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs">
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-6">
+      <div class="py-3 flex flex-wrap items-center justify-between gap-2.5">
+        <!-- Logo & Tên sản phẩm -->
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div class="w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-900 to-momo-600 flex items-center justify-center text-white shadow-md">
+            <i data-lucide="shield-check" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 leading-tight truncate">
+              AI Anti-Scam Shield
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 font-medium truncate">
+              Lá chắn AI chống lừa đảo &amp; cấp cứu tài chính
+            </p>
+          </div>
+        </div>
+
+        <!-- Cụm công cụ Header: Chữ lớn + Trạng thái DB + Live Counter -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            id="fontToggleBtn"
+            type="button"
+            onclick="toggleLargeText()"
+            aria-pressed="false"
+            title="Bật/tắt chế độ chữ lớn dễ đọc cho người lớn tuổi"
+            class="inline-flex items-center gap-1 px-2.5 sm:px-3 min-h-[38px] rounded-full text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition cursor-pointer"
+          >
+            <span class="font-extrabold">A+</span>
+            <span class="hidden sm:inline">Chữ lớn</span>
+          </button>
+
+          <span id="dbModeBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+            <span id="dbModeDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="dbModeText">Đang kết nối...</span>
+          </span>
+
+          <button
+            id="liveCounterBtn"
+            type="button"
+            onclick="switchTab('knowledge')"
+            class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 min-h-[38px] rounded-full text-xs sm:text-sm font-bold bg-momo-50 text-momo-600 border border-pink-200 hover:bg-momo-100 transition cursor-pointer"
+            title="Xem Kho Tri Thức AI"
+          >
+            <i data-lucide="database" class="w-4 h-4 shrink-0"></i>
+            <span>Kho tri thức: <strong id="knowledgeCounter">--</strong> thủ đoạn</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Thanh chuyển 2 Tab chính -->
+      <nav class="flex gap-1 sm:gap-2 -mb-px" aria-label="Điều hướng chính">
+        <button
+          id="tabBtnScanner"
+          type="button"
+          onclick="switchTab('scanner')"
+          class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3 sm:px-5 min-h-[46px] text-sm sm:text-base font-bold border-b-2 border-momo-600 text-momo-600 transition cursor-pointer"
+        >
+          <i data-lucide="scan-search" class="w-4 h-4 shrink-0"></i>
+          <span>Kiểm tra &amp; Cấp cứu</span>
+        </button>
+        <button
+          id="tabBtnKnowledge"
+          type="button"
+          onclick="switchTab('knowledge')"
+          class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3 sm:px-5 min-h-[46px] text-sm sm:text-base font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition cursor-pointer"
+        >
+          <i data-lucide="book-open-check" class="w-4 h-4 shrink-0"></i>
+          <span>Kho Tri Thức AI</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ====================================================================== -->
+  <!-- NỘI DUNG CHÍNH                                                         -->
+  <!-- ====================================================================== -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-7">
+
+    <!-- ==================================================================== -->
+    <!-- TAB 1: KIỂM TRA & CẤP CỨU (4 KHỐI TỪ TRÊN XUỐNG)                     -->
+    <!-- ==================================================================== -->
+    <section id="tabScanner" class="space-y-5 sm:space-y-6">
+
+      <!-- Lối tắt Cấp cứu 1 chạm (dành cho người đang hoảng loạn đã lỡ chuyển tiền) -->
+      <div class="rounded-2xl bg-gradient-to-r from-red-50 via-rose-50 to-amber-50 border border-red-200 px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <i data-lucide="siren" class="w-5 h-5"></i>
+          </div>
+          <p class="text-sm sm:text-base font-bold text-red-950 leading-snug">
+            Đã lỡ chuyển tiền, lộ OTP hoặc bấm link lạ?
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="openDirectEmergencyMode()"
+          class="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm shadow-xs transition cursor-pointer"
+        >
+          <span>Cấp cứu 5 phút vàng ngay</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- KHỐI 1: NẠP BẰNG CHỨNG (INPUT BOX) -->
+      <div id="inputBoxSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4 sm:space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900">
+              Kiểm tra tin nhắn, biên lai &amp; mã QR nghi ngờ
+            </h2>
+            <p class="text-sm text-slate-600 mt-0.5">
+              Dán tin nhắn, tải ảnh chụp màn hình hoặc nhấn <kbd class="px-1.5 py-0.5 text-xs font-bold bg-slate-100 border border-slate-300 rounded">Ctrl+V</kbd> để dán ảnh trực tiếp.
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="resetAllInputs()"
+            class="self-start inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0"
+          >
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Làm mới khung nhập</span>
+          </button>
+        </div>
+
+        <!-- Thanh "Dùng thử nhanh" (3 nút 1-Click Demo dạng thẻ cân đối) -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 sm:p-4 space-y-2.5">
+          <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700">
+            <i data-lucide="zap" class="w-4 h-4 text-momo-600 shrink-0"></i>
+            <span>Dùng thử nhanh (1 chạm nạp sẵn bằng chứng mẫu):</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              data-demo-key="demo_chat"
+              onclick="applyDemo('demo_chat')"
+              class="demo-preset-btn min-h-[54px] px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-red-400 hover:bg-red-50/60 text-slate-800 shadow-2xs transition cursor-pointer flex items-center gap-3 text-left"
+            >
+              <div class="w-9 h-9 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                <i data-lucide="message-square-warning" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <span class="block text-sm font-extrabold text-slate-900 leading-tight whitespace-nowrap truncate">Tin nhắn giả danh lừa đảo</span>
+                <span class="block text-xs text-slate-500 mt-0.5 truncate">Mạo danh Công an / cài VNeID</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-demo-key="demo_bill"
+              onclick="applyDemo('demo_bill')"
+              class="demo-preset-btn min-h-[54px] px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-momo-500 hover:bg-pink-50/60 text-slate-800 shadow-2xs transition cursor-pointer flex items-center gap-3 text-left"
+            >
+              <div class="w-9 h-9 rounded-lg bg-pink-50 text-momo-600 flex items-center justify-center shrink-0">
+                <i data-lucide="qr-code" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <span class="block text-sm font-extrabold text-slate-900 leading-tight whitespace-nowrap truncate">Biên lai giả / Mã QR lạ</span>
+                <span class="block text-xs text-slate-500 mt-0.5 truncate">Fake bill lỗi giờ &amp; QR giả mạo</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-demo-key="demo_urgent"
+              onclick="applyDemo('demo_urgent')"
+              class="demo-preset-btn min-h-[54px] px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-amber-500 hover:bg-amber-50/70 text-slate-800 shadow-2xs transition cursor-pointer flex items-center gap-3 text-left"
+            >
+              <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <span class="block text-sm font-extrabold text-slate-900 leading-tight whitespace-nowrap truncate">Tin nhắn người thân cấp cứu</span>
+                <span class="block text-xs text-slate-500 mt-0.5 truncate">Cần xác minh tránh sập bẫy gấp</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Ô nhập văn bản & Khung tải ảnh -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+          <!-- Textarea -->
+          <div class="lg:col-span-3 flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label for="evidenceText" class="text-sm sm:text-base font-bold text-slate-800">
+                1. Nội dung tin nhắn, đường link hoặc số tài khoản
+              </label>
+              <span class="hidden sm:inline text-xs text-slate-400 font-medium">Ctrl+Enter để kiểm tra</span>
+            </div>
+            <textarea
+              id="evidenceText"
+              rows="5"
+              placeholder="Ví dụ: Dán đoạn chat Zalo/SMS, link yêu cầu cài app VNeID, số tài khoản hoặc mô tả tình huống tại đây..."
+              class="w-full flex-1 min-h-[156px] p-3.5 sm:p-4 text-base rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-500 focus:border-momo-500 transition resize-y leading-relaxed"
+            ></textarea>
+          </div>
+
+          <!-- Khung tải ảnh Drag & Drop / Click -->
+          <div class="lg:col-span-2 flex flex-col">
+            <label class="text-sm sm:text-base font-bold text-slate-800 mb-1.5">
+              2. Ảnh chụp tin nhắn, bill hoặc QR (tùy chọn)
+            </label>
+
+            <input
+              id="imageInput"
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+              class="hidden"
+              onchange="handleFileSelect(event)"
+            />
+
+            <!-- Vùng kéo thả / chọn ảnh -->
+            <div
+              id="dropZone"
+              onclick="document.getElementById('imageInput').click()"
+              ondragover="handleDragOver(event)"
+              ondragleave="handleDragLeave(event)"
+              ondrop="handleDrop(event)"
+              class="flex-1 min-h-[156px] rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-pink-50/40 hover:border-momo-500 flex flex-col items-center justify-center text-center p-4 transition cursor-pointer"
+            >
+              <div class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-momo-600 shadow-xs mb-2">
+                <i data-lucide="image-plus" class="w-5 h-5"></i>
+              </div>
+              <p class="text-sm font-bold text-slate-700">
+                Chọn ảnh, kéo thả hoặc <span class="text-momo-600">Ctrl+V</span>
+              </p>
+              <p class="text-xs text-slate-500 mt-1">
+                Hỗ trợ PNG, JPG, WEBP (tối đa 10MB)
+              </p>
+            </div>
+
+            <!-- Khung xem trước ảnh đã chọn (bấm ảnh để phóng to Lightbox) -->
+            <div
+              id="imagePreviewBox"
+              class="hidden relative rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col items-center gap-2 min-h-[156px] justify-center"
+            >
+              <button
+                type="button"
+                onclick="clearSelectedImage()"
+                title="Xóa ảnh để chọn lại"
+                class="absolute top-2 right-2 w-8 h-8 rounded-full bg-slate-900/85 hover:bg-red-600 text-white flex items-center justify-center shadow transition cursor-pointer z-10"
+              >
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+              <button
+                type="button"
+                onclick="openImageLightbox()"
+                title="Bấm để phóng to ảnh"
+                class="group relative cursor-zoom-in rounded-lg overflow-hidden border border-slate-200 bg-white"
+              >
+                <img
+                  id="imagePreviewThumb"
+                  src=""
+                  alt="Ảnh bằng chứng xem trước"
+                  class="max-h-36 w-auto object-contain"
+                />
+                <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[11px] font-semibold opacity-90 group-hover:opacity-100 inline-flex items-center gap-1">
+                  <i data-lucide="zoom-in" class="w-3 h-3"></i>
+                  Phóng to
+                </span>
+              </button>
+              <p id="imagePreviewName" class="text-xs font-semibold text-slate-600 truncate max-w-full px-2"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hộp báo lỗi tiếng Việt -->
+        <div
+          id="inputErrorBox"
+          class="hidden rounded-xl bg-red-50 border border-red-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div class="flex items-start gap-2.5 text-red-800 text-sm sm:text-base font-medium">
+            <i data-lucide="alert-circle" class="w-5 h-5 text-red-600 shrink-0 mt-0.5"></i>
+            <span id="inputErrorText"></span>
+          </div>
+          <button
+            id="retryAnalyzeBtn"
+            type="button"
+            onclick="analyzeEvidence()"
+            class="hidden self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-bold transition cursor-pointer"
+          >
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>Thử lại</span>
+          </button>
+        </div>
+
+        <!-- Thanh trạng thái xử lý cuốn chiếu theo bước -->
+        <div
+          id="analyzeLoadingBox"
+          class="hidden rounded-xl bg-indigo-50 border border-indigo-200 p-4 space-y-3"
+        >
+          <div class="flex items-center gap-3">
+            <div class="w-5 h-5 border-2 border-momo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+            <p id="loadingStepText" class="text-sm sm:text-base font-bold text-slate-900">
+              1. Đang quét mã QR &amp; đối chiếu Kho tri thức...
+            </p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs sm:text-sm font-semibold">
+            <div id="stepPill1" class="px-3 py-2 rounded-lg bg-white border border-indigo-300 text-indigo-800 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-momo-600 animate-pulse"></span>
+              <span>1. Quét QR &amp; Kho tri thức</span>
+            </div>
+            <div id="stepPill2" class="px-3 py-2 rounded-lg bg-white/60 border border-slate-200 text-slate-500 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+              <span>2. Phân tích tâm lý &amp; bill</span>
+            </div>
+            <div id="stepPill3" class="px-3 py-2 rounded-lg bg-white/60 border border-slate-200 text-slate-500 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+              <span>3. Tổng hợp hướng xử lý</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nút hành động chính -->
+        <button
+          id="analyzeSubmitBtn"
+          type="button"
+          onclick="analyzeEvidence()"
+          class="w-full min-h-[54px] py-3.5 px-6 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-momo-600 hover:opacity-95 active:scale-[0.99] text-white text-base sm:text-lg font-extrabold shadow-lg flex items-center justify-center gap-2.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          <span>Kiểm tra ngay</span>
+        </button>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- KHỐI 2: BẢNG KẾT QUẢ CẢNH BÁO & GIẢI THÍCH (RISK CARD)              -->
+      <!-- ================================================================== -->
+      <div id="riskCardSection" class="hidden animate-fade-up bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-7 space-y-5">
+
+        <!-- Hộp Đếm ngược 15 giây (Cooling-off Banner — Tự động hiện khi risk_score >= 70) -->
+        <div
+          id="coolingOffBanner"
+          class="hidden rounded-2xl bg-red-600 text-white p-4 sm:p-5 shadow-md space-y-3"
+        >
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+              <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <i data-lucide="timer" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <p class="text-sm sm:text-base font-extrabold uppercase tracking-wide">
+                  Cảnh báo khẩn: Tạm dừng thao tác ngay!
+                </p>
+                <p id="coolingOffMessage" class="text-sm sm:text-base text-red-50 mt-0.5 leading-relaxed">
+                  Hãy hít thở sâu và dừng thao tác trong 15 giây. Kẻ gian đang ép bạn mất bình tĩnh!
+                </p>
+              </div>
+            </div>
+            <div class="self-end sm:self-center shrink-0 px-4 py-2 rounded-xl bg-white text-red-700 font-extrabold text-xl sm:text-2xl tabular-nums shadow-xs">
+              <span id="coolingOffSeconds">15</span>s
+            </div>
+          </div>
+          <!-- Thanh tiến trình đếm ngược 15 giây -->
+          <div class="w-full h-2 bg-red-800/70 rounded-full overflow-hidden">
+            <div id="coolingOffProgressBar" class="h-full bg-white rounded-full transition-all duration-1000 ease-linear" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Cảnh báo đặc biệt cho ca khẩn cấp cá nhân (is_urgent_personal_case === true) -->
+        <div
+          id="urgentPersonalBanner"
+          class="hidden rounded-2xl bg-amber-50 border-2 border-amber-400 p-4 sm:p-5 space-y-3"
+        >
+          <div class="flex items-start gap-3">
+            <i data-lucide="phone-call" class="w-6 h-6 text-amber-700 shrink-0 mt-0.5"></i>
+            <div class="space-y-1">
+              <p class="text-base sm:text-lg font-extrabold text-amber-950">
+                Tình huống khẩn cấp cá nhân — Cần xác minh người thật!
+              </p>
+              <p id="urgentPersonalText" class="text-sm sm:text-base text-amber-900 leading-relaxed">
+                Kịch bản cấp cứu rất hay bị kẻ gian giả mạo, nhưng cũng có thể là việc thật. Hãy gọi video/gọi trực tiếp số quen của người thân để xác minh trước khi chuyển tiền!
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 pl-0 sm:pl-9">
+            <button
+              id="verifyRealPersonBtn"
+              type="button"
+              onclick="confirmVerifiedRealPerson()"
+              class="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm sm:text-base transition cursor-pointer"
+            >
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span>Tôi đã xác minh là người thật</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Thẻ Điểm rủi ro (0-100) với Đồng hồ SVG Animated & Nhãn đối chiếu -->
+        <div id="scoreHeaderBox" class="rounded-2xl border p-4 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div class="space-y-2 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="riskLevelBadge" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-sm font-extrabold">
+                  Mức độ
+                </span>
+                <span id="knowledgeMatchBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-white/95 border border-slate-200 text-slate-800 break-words">
+                  Đối chiếu Kho Tri Thức
+                </span>
+              </div>
+              <h3 id="riskSummaryTitle" class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug pt-0.5 break-words">
+                Tóm tắt phân tích
+              </h3>
+            </div>
+
+            <!-- Đồng hồ tròn SVG Animated Score Gauge -->
+            <div class="shrink-0 self-center sm:self-auto flex items-center gap-3 bg-white/90 px-4 py-3 rounded-2xl border border-slate-200/90 shadow-2xs">
+              <div class="relative w-24 h-24">
+                <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="#E2E8F0" stroke-width="11" />
+                  <circle
+                    id="riskGaugeArc"
+                    cx="60"
+                    cy="60"
+                    r="50"
+                    fill="none"
+                    stroke="#DC2626"
+                    stroke-width="11"
+                    stroke-linecap="round"
+                    stroke-dasharray="314.16"
+                    stroke-dashoffset="314.16"
+                    class="transition-all duration-700 ease-out"
+                  />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span id="riskScoreValue" class="text-2xl sm:text-3xl font-black tabular-nums leading-none text-slate-900">0</span>
+                  <span class="text-[11px] font-bold text-slate-400 mt-0.5">/ 100</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Thanh tiến độ ngang bổ trợ -->
+          <div class="w-full h-2.5 bg-white/80 rounded-full overflow-hidden border border-slate-200/80">
+            <div id="riskScoreBar" class="h-full rounded-full transition-all duration-700" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Hộp hiển thị nội dung giải mã QR (chỉ hiển thị text thuần select-all, KHÔNG tạo link bấm nhầm) -->
+        <div
+          id="qrResultBox"
+          class="hidden rounded-xl bg-slate-900 text-slate-50 p-4 space-y-1.5"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-pink-300 uppercase tracking-wide">
+              <i data-lucide="qr-code" class="w-4 h-4 shrink-0"></i>
+              <span>Nội dung giải mã từ mã QR trong ảnh (không tự động mở link):</span>
+            </div>
+            <button
+              id="copyQrBtn"
+              type="button"
+              onclick="copyTextById('qrResultContent', 'copyQrBtn')"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
+            >
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Sao chép QR</span>
+            </button>
+          </div>
+          <p id="qrResultContent" class="font-mono text-sm sm:text-base break-all text-white select-all"></p>
+        </div>
+
+        <!-- 3 "Cờ đỏ" (Red Flags) -->
+        <div class="space-y-3">
+          <h4 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+            <i data-lucide="flag" class="w-5 h-5 text-red-600 shrink-0"></i>
+            <span>3 Dấu hiệu cần chú ý (Cờ đỏ)</span>
+          </h4>
+          <ul id="redFlagsList" class="grid grid-cols-1 gap-2.5"></ul>
+        </div>
+
+        <!-- Thông tin thực thể AI bóc tách được -->
+        <div id="extractedEntitiesBox" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
+          <p class="text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-1.5">
+            <i data-lucide="file-search" class="w-4 h-4 text-indigo-600"></i>
+            <span>Thông tin đối tượng AI đã bóc tách tự động (dùng sẵn cho soạn đơn):</span>
+          </p>
+          <div id="extractedEntitiesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-sm"></div>
+        </div>
+
+        <!-- Nút quay lại kiểm tra tình huống khác -->
+        <div class="pt-2 border-t border-slate-100 flex justify-end">
+          <button
+            type="button"
+            onclick="checkAnotherSituation()"
+            class="inline-flex items-center gap-2 px-4 min-h-[42px] rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm transition cursor-pointer"
+          >
+            <i data-lucide="arrow-up-circle" class="w-4 h-4"></i>
+            <span>Kiểm tra tình huống khác</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- KHỐI 3: TRỢ LÝ GIẢI PHÁP & CẤP CỨU                                -->
+      <!-- ================================================================== -->
+      <div id="actionPanelSection" class="hidden animate-fade-up bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-7 space-y-5">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-momo-50 text-momo-600 border border-pink-200 mb-2">
+            <i data-lucide="life-buoy" class="w-3.5 h-3.5"></i>
+            Trợ lý Hành động &amp; Cấp cứu 5 phút vàng
+          </span>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">
+            Tình trạng hiện tại của bạn là gì?
+          </h3>
+          <p class="text-sm sm:text-base text-slate-600 mt-1">
+            Chọn đúng tình huống thực tế để nhận câu trả lời thoát bẫy hoặc bộ công cụ cấp cứu khẩn cấp.
+          </p>
+        </div>
+
+        <!-- 2 nút chọn tình trạng thực tế -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            id="branchBtnSafe"
+            type="button"
+            onclick="switchActionBranch('not_transferred')"
+            class="min-h-[52px] p-3.5 sm:p-4 rounded-xl border-2 border-slate-900 bg-slate-900 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <i data-lucide="shield" class="w-5 h-5 shrink-0"></i>
+            <span>Tôi CHƯA chuyển tiền / chưa bấm link</span>
+          </button>
+          <button
+            id="branchBtnEmergency"
+            type="button"
+            onclick="switchActionBranch('transferred')"
+            class="min-h-[52px] p-3.5 sm:p-4 rounded-xl border-2 border-red-200 bg-red-50 text-red-800 hover:bg-red-100 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <i data-lucide="siren" class="w-5 h-5 shrink-0"></i>
+            <span>Tôi ĐÃ LỠ chuyển tiền / lộ OTP / bấm link</span>
+          </button>
+        </div>
+
+        <!-- NHÁNH 1: CHƯA CHUYỂN TIỀN / CHƯA BẤM LINK -->
+        <div id="branchNotTransferred" class="space-y-5 pt-2">
+          <!-- Câu trả lời mẫu thoát hội thoại -->
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-sm sm:text-base font-extrabold text-emerald-950 flex items-center gap-2">
+                <i data-lucide="message-circle-off" class="w-5 h-5 text-emerald-700"></i>
+                <span>Câu trả lời mẫu để thoát khỏi cuộc trò chuyện</span>
+              </p>
+              <button
+                id="copyEscapeReplyBtn"
+                type="button"
+                onclick="copyTextById('escapeReplyBox', 'copyEscapeReplyBtn')"
+                class="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+              >
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                <span>Sao chép</span>
+              </button>
+            </div>
+            <p id="escapeReplyBox" class="p-3.5 rounded-xl bg-white border border-emerald-200 text-slate-800 text-sm sm:text-base font-medium leading-relaxed"></p>
+          </div>
+
+          <!-- 2 bước xác minh chính chủ -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-3">
+            <p class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <i data-lucide="badge-check" class="w-5 h-5 text-indigo-600"></i>
+              <span>2 Bước xác minh chính chủ bắt buộc</span>
+            </p>
+            <ol id="verificationStepsList" class="space-y-2.5 text-sm sm:text-base text-slate-700"></ol>
+          </div>
+        </div>
+
+        <!-- NHÁNH 2: ĐÃ LỠ CHUYỂN TIỀN / LỘ OTP / BẤM LINK (CẤP CỨU 5 PHÚT VÀNG) -->
+        <div id="branchTransferred" class="hidden space-y-6 pt-2">
+          <!-- Checklist tương tác 5 bước + thanh tiến độ phần trăm -->
+          <div class="rounded-2xl bg-red-50/70 border border-red-200 p-4 sm:p-5 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-base sm:text-lg font-extrabold text-red-950 flex items-center gap-2">
+                <i data-lucide="clipboard-check" class="w-5 h-5 text-red-600 shrink-0"></i>
+                <span>Checklist Cấp cứu 5 Phút Vàng (Tích từng bước đã làm)</span>
+              </h4>
+              <span id="checklistProgress" class="px-3 py-1 rounded-full bg-white border border-red-200 text-xs sm:text-sm font-bold text-red-700">
+                0/5 hoàn thành (0%)
+              </span>
+            </div>
+
+            <!-- Thanh tiến độ phần trăm Checklist -->
+            <div class="w-full h-2.5 bg-white rounded-full overflow-hidden border border-red-200/80">
+              <div id="checklistProgressBar" class="h-full bg-red-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div id="emergencyChecklist" class="space-y-2.5">
+              <label class="flex items-start gap-3 p-3.5 rounded-xl bg-white border border-red-100 hover:border-red-300 cursor-pointer transition min-h-[48px]">
+                <input type="checkbox" onchange="updateChecklistProgress(this)" class="mt-0.5 w-5 h-5 accent-momo-600 rounded shrink-0 cursor-pointer" />
+                <span class="text-sm sm:text-base text-slate-800 font-medium leading-snug">
+                  <strong>1.</strong> Khóa thẻ / khóa tài khoản ngân hàng / ví điện tử khẩn cấp qua app hoặc tổng đài chính thức.
+                </span>
+              </label>
+              <label class="flex items-start gap-3 p-3.5 rounded-xl bg-white border border-red-100 hover:border-red-300 cursor-pointer transition min-h-[48px]">
+                <input type="checkbox" onchange="updateChecklistProgress(this)" class="mt-0.5 w-5 h-5 accent-momo-600 rounded shrink-0 cursor-pointer" />
+                <span class="text-sm sm:text-base text-slate-800 font-medium leading-snug">
+                  <strong>2.</strong> Ngắt kết nối Wi-Fi/4G ngay nếu lỡ cài app lạ hoặc bấm link độc hại.
+                </span>
+              </label>
+              <label class="flex items-start gap-3 p-3.5 rounded-xl bg-white border border-red-100 hover:border-red-300 cursor-pointer transition min-h-[48px]">
+                <input type="checkbox" onchange="updateChecklistProgress(this)" class="mt-0.5 w-5 h-5 accent-momo-600 rounded shrink-0 cursor-pointer" />
+                <span class="text-sm sm:text-base text-slate-800 font-medium leading-snug">
+                  <strong>3.</strong> Đổi mật khẩu ngân hàng, email, mạng xã hội trên một thiết bị sạch khác.
+                </span>
+              </label>
+              <label class="flex items-start gap-3 p-3.5 rounded-xl bg-white border border-red-100 hover:border-red-300 cursor-pointer transition min-h-[48px]">
+                <input type="checkbox" onchange="updateChecklistProgress(this)" class="mt-0.5 w-5 h-5 accent-momo-600 rounded shrink-0 cursor-pointer" />
+                <span class="text-sm sm:text-base text-slate-800 font-medium leading-snug">
+                  <strong>4.</strong> Chụp màn hình lưu toàn bộ tin nhắn, số tài khoản kẻ gian, biên lai chuyển khoản.
+                </span>
+              </label>
+              <label class="flex items-start gap-3 p-3.5 rounded-xl bg-white border border-red-100 hover:border-red-300 cursor-pointer transition min-h-[48px]">
+                <input type="checkbox" onchange="updateChecklistProgress(this)" class="mt-0.5 w-5 h-5 accent-momo-600 rounded shrink-0 cursor-pointer" />
+                <span class="text-sm sm:text-base text-slate-800 font-medium leading-snug">
+                  <strong>5.</strong> Liên hệ ngân hàng yêu cầu tra soát &amp; trình báo Công an phường/xã gần nhất.
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Công cụ tự động soạn hồ sơ khẩn cấp -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-4">
+            <div>
+              <h4 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <i data-lucide="file-text" class="w-5 h-5 text-momo-600 shrink-0"></i>
+                <span>Tự động soạn hồ sơ khẩn cấp</span>
+              </h4>
+              <p class="text-sm text-slate-600 mt-0.5">
+                AI tự điền dữ liệu từ bằng chứng (nếu có); phần thông tin cá nhân còn thiếu để rõ trong ngoặc vuông <code class="px-1.5 py-0.5 bg-white rounded border border-slate-200 text-xs">[Điền ...]</code>.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                id="btnDocPolice"
+                type="button"
+                onclick="generateDoc('police_report')"
+                class="min-h-[48px] py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
+              >
+                <i data-lucide="landmark" class="w-4 h-4 shrink-0"></i>
+                <span>Soạn Đơn trình báo Công an</span>
+              </button>
+              <button
+                id="btnDocBank"
+                type="button"
+                onclick="generateDoc('bank_dispute')"
+                class="min-h-[48px] py-3 px-4 rounded-xl bg-momo-600 hover:bg-pink-800 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
+              >
+                <i data-lucide="credit-card" class="w-4 h-4 shrink-0"></i>
+                <span>Soạn Yêu cầu tra soát Ngân hàng</span>
+              </button>
+            </div>
+
+            <!-- Trạng thái loading soạn đơn -->
+            <div id="docLoadingBox" class="hidden flex items-center gap-2.5 text-sm font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl p-3">
+              <div class="w-4 h-4 border-2 border-momo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+              <span>AI đang trích xuất thông tin và soạn thảo văn bản chuẩn hành chính...</span>
+            </div>
+
+            <!-- Báo lỗi soạn đơn -->
+            <div id="docErrorBox" class="hidden rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700 font-medium"></div>
+
+            <!-- Khung chỉnh sửa đơn + nút Copy, Tải .txt và In / Lưu PDF -->
+            <div id="docResultBox" class="hidden space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <p id="docTitlePreview" class="text-sm sm:text-base font-extrabold text-slate-900"></p>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    id="copyDocBtn"
+                    type="button"
+                    onclick="copyTextById('docContentTextarea', 'copyDocBtn')"
+                    class="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-bold transition cursor-pointer"
+                  >
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>Sao chép văn bản</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="downloadDocTxt()"
+                    class="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+                  >
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Tải file (.txt)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="printEmergencyDoc()"
+                    class="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+                  >
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>In / Lưu PDF</span>
+                  </button>
+                </div>
+              </div>
+              <textarea
+                id="docContentTextarea"
+                rows="13"
+                class="w-full p-4 text-sm sm:text-base font-mono rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-momo-500 leading-relaxed"
+              ></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- KHỐI 4: VÒNG LẶP AI TỰ HỌC (CHỈ HIỆN KHI risk_score >= 40)        -->
+      <!-- ================================================================== -->
+      <div id="learnBoxSection" class="hidden animate-fade-up bg-gradient-to-br from-white to-pink-50/60 rounded-2xl border border-pink-200 shadow-sm p-4 sm:p-7 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-pink-100 text-momo-600">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              Vòng lặp AI Tự tiến hóa (Tự động ẩn danh PII)
+            </span>
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">
+              Chung tay bảo vệ người dùng tiếp theo
+            </h3>
+            <p class="text-sm sm:text-base text-slate-600">
+              Hệ thống tự động xóa sạch họ tên, số điện thoại, STK của bạn trước khi rút trích quy luật thủ đoạn vào Kho Tri Thức.
+            </p>
+          </div>
+          <button
+            id="learnSubmitBtn"
+            type="button"
+            onclick="contributeScamCase()"
+            class="shrink-0 min-h-[48px] py-3 px-5 rounded-xl bg-momo-600 hover:bg-pink-800 text-white font-extrabold text-sm sm:text-base shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:bg-emerald-600 disabled:hover:bg-emerald-600 disabled:cursor-not-allowed"
+          >
+            <i data-lucide="brain-circuit" class="w-5 h-5 shrink-0"></i>
+            <span id="learnSubmitBtnText">Đóng góp ca này để AI học bảo vệ cộng đồng</span>
+          </button>
+        </div>
+
+        <div id="learnLoadingBox" class="hidden flex items-center gap-2.5 text-sm font-bold text-momo-600 bg-white border border-pink-200 rounded-xl p-3.5">
+          <div class="w-4 h-4 border-2 border-momo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+          <span>Đang ẩn danh dữ liệu cá nhân (PII Redaction) &amp; lưu vào Kho Tri Thức...</span>
+        </div>
+
+        <div id="learnErrorBox" class="hidden rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700 font-medium"></div>
+
+        <!-- Privacy Preview & Thông báo thành công -->
+        <div id="learnSuccessBox" class="hidden space-y-4 pt-1">
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-emerald-900 font-bold text-sm sm:text-base">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
+              <span>Đã cập nhật thành công vào Kho Tri Thức!</span>
+            </div>
+            <button
+              type="button"
+              onclick="switchTab('knowledge')"
+              class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+            >
+              <span>Xem ngay trong Kho Tri Thức</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rounded-xl bg-white border border-slate-200 p-4 space-y-2">
+              <p class="text-xs font-extrabold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+                <i data-lucide="eye-off" class="w-4 h-4 text-momo-600"></i>
+                <span>Khung xem trước đã ẩn danh (Privacy Preview)</span>
+              </p>
+              <div id="privacyPreviewContent" class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words bg-slate-50 p-3.5 rounded-lg border border-slate-200"></div>
+            </div>
+
+            <div class="rounded-xl bg-white border border-pink-200 p-4 space-y-2">
+              <p class="text-xs font-extrabold uppercase tracking-wide text-momo-600 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>Thẻ thủ đoạn mới AI vừa học</span>
+              </p>
+              <div id="learnedCardPreview" class="space-y-2 text-sm text-slate-700"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================================================================== -->
+    <!-- TAB 2: KHO TRI THỨC AI ĐÃ HỌC (KNOWLEDGE BASE)                       -->
+    <!-- ==================================================================== -->
+    <section id="tabKnowledge" class="hidden space-y-5 sm:space-y-6">
+      <!-- 3 Thẻ thống kê nhanh -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 shadow-2xs">
+          <p class="text-xs sm:text-sm font-semibold text-slate-500">Tổng thủ đoạn</p>
+          <p id="statTotalCount" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular-nums">--</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 shadow-2xs">
+          <p class="text-xs sm:text-sm font-semibold text-slate-500">Dữ liệu nền tảng</p>
+          <p id="statBaseCount" class="text-2xl sm:text-3xl font-black text-indigo-700 mt-1 tabular-nums">--</p>
+        </div>
+        <div class="bg-gradient-to-br from-pink-50 to-white rounded-2xl border border-pink-200 p-3.5 sm:p-5 shadow-2xs">
+          <p class="text-xs sm:text-sm font-semibold text-momo-600">Mới học cộng đồng</p>
+          <p id="statLearnedCount" class="text-2xl sm:text-3xl font-black text-momo-600 mt-1 tabular-nums">--</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Kho Tri Thức AI Chống Lừa Đảo
+            </h2>
+            <p class="text-sm sm:text-base text-slate-600">
+              Tổng hợp các thủ đoạn phổ biến tại Việt Nam và những biến thể mới do cộng đồng đóng góp.
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="loadKnowledge(true)"
+            class="self-start inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          >
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>Làm mới</span>
+          </button>
+        </div>
+
+        <!-- Ô tìm kiếm từ khóa có nút X xóa nhanh -->
+        <div class="relative">
+          <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="knowledgeSearch"
+            type="text"
+            placeholder="Tìm theo tên thủ đoạn, bẫy tâm lý hoặc dấu hiệu nhận biết..."
+            oninput="handleKnowledgeSearchInput()"
+            class="w-full pl-12 pr-11 py-3 text-base rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-momo-500 focus:border-momo-500 bg-slate-50 focus:bg-white transition"
+          />
+          <button
+            id="clearSearchBtn"
+            type="button"
+            onclick="clearKnowledgeSearch()"
+            title="Xóa từ khóa tìm kiếm"
+            class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center transition cursor-pointer"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Các nút lọc nhóm (Filter Pills) + số lượng đang hiển thị -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div id="filterPills" class="flex flex-wrap gap-2">
+            <button type="button" data-filter="Tất cả" onclick="setFilter('Tất cả')" class="filter-pill px-4 min-h-[38px] rounded-full text-sm font-bold bg-slate-900 text-white transition cursor-pointer">
+              Tất cả
+            </button>
+            <button type="button" data-filter="Giả danh" onclick="setFilter('Giả danh')" class="filter-pill px-4 min-h-[38px] rounded-full text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+              Giả danh
+            </button>
+            <button type="button" data-filter="Tuyển dụng" onclick="setFilter('Tuyển dụng')" class="filter-pill px-4 min-h-[38px] rounded-full text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+              Tuyển dụng
+            </button>
+            <button type="button" data-filter="Fake Bill & QR" onclick="setFilter('Fake Bill & QR')" class="filter-pill px-4 min-h-[38px] rounded-full text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+              Fake Bill &amp; QR
+            </button>
+            <button type="button" data-filter="Khác" onclick="setFilter('Khác')" class="filter-pill px-4 min-h-[38px] rounded-full text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+              Khác
+            </button>
+            <button type="button" data-filter="Mới học từ cộng đồng" onclick="setFilter('Mới học từ cộng đồng')" class="filter-pill px-4 min-h-[38px] rounded-full text-sm font-bold bg-pink-50 text-momo-600 border border-pink-200 hover:bg-pink-100 transition cursor-pointer">
+              Mới học từ cộng đồng
+            </button>
+          </div>
+          <p id="knowledgeMatchCountLabel" class="text-xs sm:text-sm font-semibold text-slate-500 shrink-0"></p>
+        </div>
+      </div>
+
+      <div id="knowledgeLoading" class="hidden text-center py-12 text-slate-500 text-base font-medium">
+        Đang tải Kho Tri Thức...
+      </div>
+
+      <div id="knowledgeError" class="hidden rounded-2xl bg-red-50 border border-red-200 p-5 text-red-700 text-sm sm:text-base font-medium">
+        Không thể tải dữ liệu Kho Tri Thức. Vui lòng thử bấm "Làm mới".
+      </div>
+
+      <div id="knowledgeEmpty" class="hidden rounded-2xl bg-white border border-slate-200 p-10 text-center text-slate-500 text-base">
+        Không tìm thấy thủ đoạn nào khớp với từ khóa hoặc bộ lọc hiện tại.
+      </div>
+
+      <div id="knowledgeGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"></div>
+    </section>
+
+  </main>
+
+  <!-- ====================================================================== -->
+  <!-- CHÂN TRANG (FOOTER)                                                    -->
+  <!-- ====================================================================== -->
+  <footer class="bg-white border-t border-slate-200 mt-8">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 text-center space-y-2">
+      <p class="text-xs sm:text-sm text-slate-500 max-w-3xl mx-auto leading-relaxed">
+        Hệ thống AI hỗ trợ cảnh báo nhanh và soạn thảo mẫu tham khảo. Người dùng vui lòng kiểm tra lại thông tin trước khi nộp cho ngân hàng hoặc cơ quan chức năng.
+      </p>
+      <p class="text-xs sm:text-sm font-bold text-slate-700">
+        Đội Lùm Xùm Bùm — MoMo Tech Contest 2026
+      </p>
+    </div>
+  </footer>
+
+  <!-- ====================================================================== -->
+  <!-- LIGHTBOX PHÓNG TO ẢNH, TOAST NOTIFICATION & KHUNG IN A4                -->
+  <!-- ====================================================================== -->
+  <div
+    id="imageLightbox"
+    onclick="if (event.target === this) closeImageLightbox()"
+    class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs p-4 sm:p-8 flex items-center justify-center"
+  >
+    <button
+      type="button"
+      onclick="closeImageLightbox()"
+      aria-label="Đóng ảnh phóng to"
+      class="fixed top-4 right-4 w-11 h-11 rounded-full bg-white text-slate-900 hover:bg-red-600 hover:text-white flex items-center justify-center shadow-lg transition cursor-pointer"
+    >
+      <i data-lucide="x" class="w-6 h-6"></i>
+    </button>
+    <img
+      id="lightboxImage"
+      src=""
+      alt="Ảnh bằng chứng phóng to"
+      class="max-w-full max-h-[90vh] rounded-2xl shadow-2xl object-contain bg-white"
+    />
+  </div>
+
+  <!-- Toast thông báo phản hồi tức thì -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Vùng in sạch chuẩn A4 (chỉ hiển thị khi bấm In / Lưu PDF) -->
+  <div id="printDocumentArea">
+    <div id="printDocumentTitle"></div>
+    <div id="printDocumentBody"></div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- VANILLA JAVASCRIPT LOGIC                                               -->
+  <!-- ====================================================================== -->
+  <script>
+    const DEMO_PRESETS = {
+      demo_chat: {
+        text: 'Chào anh Nguyễn Văn An. Tôi là cán bộ Phòng CSĐT Công an TP. Tài khoản của anh liên quan vụ án rửa tiền #CA-88291. Tuyệt đối giữ bí mật với gia đình, bấm cài app VNeID xác minh tại https://vneid-xacminh-bca.fake/app.apk hoặc chuyển 25.000.000đ vào STK 0987654321012 (MBBank - TRAN VAN HUNG) trước 17:00 hôm nay.',
+        imageUrl: '/demo_assets/demo_chat.png',
+        imageLabel: 'Mẫu 1: demo_chat.png (Tin nhắn giả danh Công an)'
+      },
+      demo_bill: {
+        text: 'Shop ơi mình chuyển khoản rồi nhé (18,500.000đ). Do chuyển dư 3.500.000đ nên shop giao hàng gấp và quét mã QR trên bill hoặc hoàn tiền dư vào STK 0345999888 (MBBank) giúp mình nha!',
+        imageUrl: '/demo_assets/demo_bill.png',
+        imageLabel: 'Mẫu 2: demo_bill.png (Biên lai giả & Mã QR lạ)'
+      },
+      demo_urgent: {
+        text: 'Mẹ ơi con dùng số bạn nhắn gấp!! Chú Hùng bị tai nạn đang cấp cứu ở bệnh viện Chợ Rẫy, bác sĩ cần đóng tạm ứng mổ gấp 15 triệu vào STK 091234567890 (BIDV - LE MINH TUAN). Con đang ở phòng mổ sóng yếu không nghe gọi được, mẹ chuyển liền nha!',
+        imageUrl: '/demo_assets/demo_urgent.png',
+        imageLabel: 'Mẫu 3: demo_urgent.png (Người thân báo cấp cứu)'
+      }
+    };
+
+    const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+    const ALLOWED_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
+    const GAUGE_CIRCUMFERENCE = 2 * Math.PI * 50; // ~314.16
+
+    let knowledgeItems = [];
+    let activeFilter = 'Tất cả';
+    let selectedFile = null;
+    let selectedDemoId = null;
+    let previewObjectUrl = null;
+
+    let currentAnalysis = null;
+    let currentEvidenceText = '';
+    let currentDocType = 'police_report';
+    let countdownTimerId = null;
+    let loadingStepTimers = [];
+    let hasContributedCurrentCase = false;
+    let isLargeText = false;
+
+    function escapeHtml(value) {
+      if (value === null || value === undefined) return '';
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ------------------------------------------------------------------------
+    // TOAST NOTIFICATION & CHẾ ĐỘ CHỮ LỚN A+
+    // ------------------------------------------------------------------------
+    function showToast(message, tone = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const toneStyles = tone === 'success'
+        ? 'bg-emerald-700 text-white border-emerald-600'
+        : tone === 'error'
+          ? 'bg-red-600 text-white border-red-500'
+          : 'bg-slate-900 text-white border-slate-800';
+
+      toast.className = `pointer-events-auto animate-fade-up px-4 py-3 rounded-xl border shadow-lg text-sm font-bold flex items-center gap-2.5 max-w-sm ml-auto ${toneStyles}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2600);
+    }
+
+    function applyLargeTextState(enabled) {
+      isLargeText = enabled;
+      document.documentElement.style.fontSize = enabled ? '114%' : '100%';
+      const btn = document.getElementById('fontToggleBtn');
+      if (btn) {
+        btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        btn.className = enabled
+          ? 'inline-flex items-center gap-1 px-2.5 sm:px-3 min-h-[38px] rounded-full text-xs sm:text-sm font-bold bg-slate-900 text-white border border-slate-900 transition cursor-pointer'
+          : 'inline-flex items-center gap-1 px-2.5 sm:px-3 min-h-[38px] rounded-full text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition cursor-pointer';
+      }
+    }
+
+    function toggleLargeText() {
+      const next = !isLargeText;
+      applyLargeTextState(next);
+      try {
+        localStorage.setItem('antiscam_large_text', next ? '1' : '0');
+      } catch {
+        // Bỏ qua nếu trình duyệt chặn localStorage
+      }
+      showToast(next ? 'Đã bật chế độ chữ lớn dễ đọc' : 'Đã trở về cỡ chữ tiêu chuẩn');
+    }
+
+    // Chuyển 2 Tab chính
+    function switchTab(tabName) {
+      const tabScanner = document.getElementById('tabScanner');
+      const tabKnowledge = document.getElementById('tabKnowledge');
+      const btnScanner = document.getElementById('tabBtnScanner');
+      const btnKnowledge = document.getElementById('tabBtnKnowledge');
+
+      if (tabName === 'knowledge') {
+        tabScanner.classList.add('hidden');
+        tabKnowledge.classList.remove('hidden');
+        btnKnowledge.classList.add('border-momo-600', 'text-momo-600');
+        btnKnowledge.classList.remove('border-transparent', 'text-slate-500');
+        btnScanner.classList.remove('border-momo-600', 'text-momo-600');
+        btnScanner.classList.add('border-transparent', 'text-slate-500');
+      } else {
+        tabKnowledge.classList.add('hidden');
+        tabScanner.classList.remove('hidden');
+        btnScanner.classList.add('border-momo-600', 'text-momo-600');
+        btnScanner.classList.remove('border-transparent', 'text-slate-500');
+        btnKnowledge.classList.remove('border-momo-600', 'text-momo-600');
+        btnKnowledge.classList.add('border-transparent', 'text-slate-500');
+      }
+      lucide.createIcons();
+    }
+
+    // Lối tắt mở thẳng Chế độ Cấp cứu 5 phút vàng (không cần quét trước)
+    function openDirectEmergencyMode() {
+      switchTab('scanner');
+      const actionPanel = document.getElementById('actionPanelSection');
+      document.getElementById('escapeReplyBox').textContent =
+        currentAnalysis?.escape_reply ||
+        'Hiện tại tôi cần xác minh lại giao dịch với ngân hàng và người thân, tôi sẽ tạm dừng mọi thao tác lúc này.';
+      const steps = Array.isArray(currentAnalysis?.verification_steps) && currentAnalysis.verification_steps.length
+        ? currentAnalysis.verification_steps
+        : [
+            'Gọi ngay số tổng đài chính thức in ở mặt sau thẻ ngân hàng hoặc trên website chính thức.',
+            'Gọi video hoặc gọi trực tiếp số điện thoại quen để xác minh danh tính người yêu cầu chuyển tiền.'
+          ];
+      document.getElementById('verificationStepsList').innerHTML = steps.map((step, i) => `
+        <li class="flex items-start gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-800 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+          <span>${escapeHtml(step)}</span>
+        </li>
+      `).join('');
+
+      if (!currentAnalysis) {
+        resetEmergencyToolsState();
+      }
+      actionPanel.classList.remove('hidden');
+      switchActionBranch('transferred');
+      lucide.createIcons();
+      actionPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast('Đã mở Chế độ Cấp cứu 5 phút vàng!', 'error');
+    }
+
+    // ------------------------------------------------------------------------
+    // QUẢN LÝ INPUT ẢNH, CTRL+V, LIGHTBOX & 1-CLICK DEMO
+    // ------------------------------------------------------------------------
+    function showInputError(message, allowRetry = false) {
+      const box = document.getElementById('inputErrorBox');
+      const textEl = document.getElementById('inputErrorText');
+      const retryBtn = document.getElementById('retryAnalyzeBtn');
+      textEl.textContent = message;
+      box.classList.remove('hidden');
+      if (allowRetry) {
+        retryBtn.classList.remove('hidden');
+      } else {
+        retryBtn.classList.add('hidden');
+      }
+      lucide.createIcons();
+    }
+
+    function hideInputError() {
+      document.getElementById('inputErrorBox').classList.add('hidden');
+    }
+
+    function highlightDemoButton(demoKey) {
+      document.querySelectorAll('.demo-preset-btn').forEach((btn) => {
+        const isActive = demoKey && btn.dataset.demoKey === demoKey;
+        btn.classList.toggle('ring-2', isActive);
+        btn.classList.toggle('ring-momo-500', isActive);
+        btn.classList.toggle('border-momo-500', isActive);
+        btn.classList.toggle('bg-pink-50/50', isActive);
+      });
+    }
+
+    function clearSelectedImage() {
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+      }
+      selectedFile = null;
+      selectedDemoId = null;
+      highlightDemoButton(null);
+      document.getElementById('imageInput').value = '';
+      document.getElementById('imagePreviewThumb').src = '';
+      document.getElementById('imagePreviewName').textContent = '';
+      document.getElementById('imagePreviewBox').classList.add('hidden');
+      document.getElementById('dropZone').classList.remove('hidden');
+    }
+
+    function showPreviewImage(srcUrl, labelText) {
+      document.getElementById('imagePreviewThumb').src = srcUrl;
+      document.getElementById('imagePreviewName').textContent = labelText;
+      document.getElementById('dropZone').classList.add('hidden');
+      document.getElementById('imagePreviewBox').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function openImageLightbox() {
+      const src = document.getElementById('imagePreviewThumb')?.src;
+      if (!src) return;
+      document.getElementById('lightboxImage').src = src;
+      document.getElementById('imageLightbox').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeImageLightbox() {
+      document.getElementById('imageLightbox').classList.add('hidden');
+      document.getElementById('lightboxImage').src = '';
+    }
+
+    function validateAndSetFile(file) {
+      hideInputError();
+      if (!file) return;
+
+      const lowerName = (file.name || '').toLowerCase();
+      const hasValidExt = ALLOWED_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
+      const hasValidMime = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'].includes((file.type || '').toLowerCase());
+
+      if (!hasValidExt && !hasValidMime) {
+        showInputError('Định dạng ảnh chưa được hỗ trợ. Vui lòng chỉ chọn ảnh PNG, JPG hoặc WEBP.');
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        showInputError('Ảnh vượt quá giới hạn 10MB. Vui lòng chọn ảnh có dung lượng nhỏ hơn.');
+        return;
+      }
+
+      clearSelectedImage();
+      selectedFile = file;
+      selectedDemoId = null;
+      previewObjectUrl = URL.createObjectURL(file);
+      const sizeKb = Math.max(1, Math.round(file.size / 1024));
+      const fileName = file.name || 'anh-dan-tu-clipboard.png';
+      showPreviewImage(previewObjectUrl, `${fileName} (${sizeKb} KB)`);
+    }
+
+    function handleFileSelect(event) {
+      const file = event.target.files?.[0];
+      if (file) validateAndSetFile(file);
+    }
+
+    function handleDragOver(event) {
+      event.preventDefault();
+      document.getElementById('dropZone').classList.add('border-momo-500', 'bg-pink-50/70');
+    }
+
+    function handleDragLeave(event) {
+      event.preventDefault();
+      document.getElementById('dropZone').classList.remove('border-momo-500', 'bg-pink-50/70');
+    }
+
+    function handleDrop(event) {
+      event.preventDefault();
+      handleDragLeave(event);
+      const file = event.dataTransfer?.files?.[0];
+      if (file) validateAndSetFile(file);
+    }
+
+    function applyDemo(demoKey) {
+      const preset = DEMO_PRESETS[demoKey];
+      if (!preset) return;
+      hideInputError();
+      clearSelectedImage();
+      document.getElementById('evidenceText').value = preset.text;
+      selectedDemoId = demoKey;
+      highlightDemoButton(demoKey);
+      showPreviewImage(preset.imageUrl, preset.imageLabel);
+      showToast('Đã nạp dữ liệu mẫu — Bấm "Kiểm tra ngay" để xem kết quả!');
+    }
+
+    function resetAllInputs() {
+      hideInputError();
+      clearSelectedImage();
+      document.getElementById('evidenceText').value = '';
+      clearCountdown();
+      document.getElementById('riskCardSection').classList.add('hidden');
+      document.getElementById('actionPanelSection').classList.add('hidden');
+      document.getElementById('learnBoxSection').classList.add('hidden');
+      currentAnalysis = null;
+      currentEvidenceText = '';
+    }
+
+    function checkAnotherSituation() {
+      resetAllInputs();
+      document.getElementById('inputBoxSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => document.getElementById('evidenceText').focus(), 250);
+    }
+
+    // ------------------------------------------------------------------------
+    // LOADING THEO BƯỚC & GỌI API /api/analyze
+    // ------------------------------------------------------------------------
+    function clearLoadingStepTimers() {
+      loadingStepTimers.forEach((id) => clearTimeout(id));
+      loadingStepTimers = [];
+    }
+
+    function setLoadingStepUI(step) {
+      const textEl = document.getElementById('loadingStepText');
+      const p1 = document.getElementById('stepPill1');
+      const p2 = document.getElementById('stepPill2');
+      const p3 = document.getElementById('stepPill3');
+
+      const activeClass = 'px-3 py-2 rounded-lg bg-white border border-indigo-300 text-indigo-800 flex items-center gap-2 shadow-2xs';
+      const doneClass = 'px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2';
+      const idleClass = 'px-3 py-2 rounded-lg bg-white/60 border border-slate-200 text-slate-500 flex items-center gap-2';
+
+      if (step === 1) {
+        textEl.textContent = '1. Đang quét mã QR & đối chiếu Kho tri thức...';
+        p1.className = activeClass;
+        p2.className = idleClass;
+        p3.className = idleClass;
+      } else if (step === 2) {
+        textEl.textContent = '2. AI đang phân tích dấu hiệu tâm lý & chứng từ...';
+        p1.className = doneClass;
+        p2.className = activeClass;
+        p3.className = idleClass;
+      } else {
+        textEl.textContent = '3. Đang tổng hợp điểm rủi ro & phương án xử lý...';
+        p1.className = doneClass;
+        p2.className = doneClass;
+        p3.className = activeClass;
+      }
+    }
+
+    async function analyzeEvidence() {
+      hideInputError();
+      const textVal = document.getElementById('evidenceText').value.trim();
+
+      if (!textVal && !selectedFile && !selectedDemoId) {
+        showInputError('Vui lòng dán tin nhắn, đường link nghi ngờ hoặc tải lên 1 hình ảnh trước khi bấm kiểm tra.');
+        return;
+      }
+
+      const submitBtn = document.getElementById('analyzeSubmitBtn');
+      const loadingBox = document.getElementById('analyzeLoadingBox');
+
+      submitBtn.disabled = true;
+      loadingBox.classList.remove('hidden');
+      clearLoadingStepTimers();
+      setLoadingStepUI(1);
+
+      loadingStepTimers.push(setTimeout(() => setLoadingStepUI(2), 1100));
+      loadingStepTimers.push(setTimeout(() => setLoadingStepUI(3), 3200));
+
+      const formData = new FormData();
+      formData.append('text', textVal);
+      if (selectedFile) {
+        formData.append('image', selectedFile);
+      } else if (selectedDemoId) {
+        formData.append('demo_id', selectedDemoId);
+      }
+
+      try {
+        const response = await fetch('/api/analyze', {
+          method: 'POST',
+          body: formData
+        });
+
+        let data = null;
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+
+        if (!response.ok) {
+          const errMsg = data?.detail || 'Hệ thống AI đang bận, vui lòng thử lại sau vài giây.';
+          showInputError(errMsg, response.status >= 429);
+          return;
+        }
+
+        currentAnalysis = data;
+        currentEvidenceText = textVal;
+        renderAnalysisResult(data);
+      } catch (err) {
+        console.error('Lỗi gọi /api/analyze:', err);
+        showInputError('Không thể kết nối đến máy chủ hoặc mạng không ổn định. Vui lòng thử lại sau vài giây.', true);
+      } finally {
+        clearLoadingStepTimers();
+        loadingBox.classList.add('hidden');
+        submitBtn.disabled = false;
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // HIỂN THỊ KHỐI 2 (RISK CARD + SVG GAUGE), KHỐI 3 & KHỐI 4
+    // ------------------------------------------------------------------------
+    function clearCountdown() {
+      if (countdownTimerId !== null) {
+        clearInterval(countdownTimerId);
+        countdownTimerId = null;
+      }
+    }
+
+    function startCoolingOffCountdown() {
+      clearCountdown();
+      const banner = document.getElementById('coolingOffBanner');
+      const secEl = document.getElementById('coolingOffSeconds');
+      const msgEl = document.getElementById('coolingOffMessage');
+      const barEl = document.getElementById('coolingOffProgressBar');
+
+      let remaining = 15;
+      secEl.textContent = String(remaining);
+      barEl.style.width = '100%';
+      msgEl.textContent = 'Hãy hít thở sâu và dừng thao tác trong 15 giây. Kẻ gian đang ép bạn mất bình tĩnh!';
+      banner.classList.remove('hidden');
+
+      countdownTimerId = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearCountdown();
+          secEl.textContent = '0';
+          barEl.style.width = '0%';
+          msgEl.textContent = 'Đã hết 15 giây bình tĩnh — Hãy đọc kỹ 3 dấu hiệu cảnh báo và làm theo hướng dẫn bên dưới.';
+          return;
+        }
+        secEl.textContent = String(remaining);
+        barEl.style.width = `${Math.round((remaining / 15) * 100)}%`;
+      }, 1000);
+    }
+
+    function confirmVerifiedRealPerson() {
+      const banner = document.getElementById('urgentPersonalBanner');
+      const textEl = document.getElementById('urgentPersonalText');
+      const btn = document.getElementById('verifyRealPersonBtn');
+
+      banner.className = 'rounded-2xl bg-emerald-50 border-2 border-emerald-400 p-4 sm:p-5 space-y-2';
+      textEl.className = 'text-sm sm:text-base text-emerald-900 leading-relaxed';
+      textEl.textContent = 'Bạn đã xác nhận đã gọi video/gọi trực tiếp xác minh đúng người thật. Hãy vẫn kiểm tra kỹ đúng tên chủ tài khoản nhận trước khi chuyển tiền nhé!';
+      btn.classList.add('hidden');
+      showToast('Đã ghi nhận xác minh người thật!', 'success');
+    }
+
+    function renderAnalysisResult(data) {
+      const score = Math.max(0, Math.min(100, Number(data.risk_score ?? 0)));
+      const riskCard = document.getElementById('riskCardSection');
+      const scoreHeaderBox = document.getElementById('scoreHeaderBox');
+      const riskLevelBadge = document.getElementById('riskLevelBadge');
+      const riskScoreBar = document.getElementById('riskScoreBar');
+      const riskGaugeArc = document.getElementById('riskGaugeArc');
+      const riskScoreValue = document.getElementById('riskScoreValue');
+      const riskSummaryTitle = document.getElementById('riskSummaryTitle');
+      const knowledgeMatchBadge = document.getElementById('knowledgeMatchBadge');
+
+      riskScoreValue.textContent = String(score);
+      riskSummaryTitle.textContent = data.summary || 'Đã hoàn tất phân tích tình huống.';
+      riskScoreBar.style.width = `${Math.max(4, score)}%`;
+
+      const offset = GAUGE_CIRCUMFERENCE * (1 - score / 100);
+      riskGaugeArc.style.strokeDashoffset = String(offset.toFixed(2));
+
+      if (score < 40) {
+        scoreHeaderBox.className = 'rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 sm:p-6 space-y-4';
+        riskLevelBadge.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-sm font-extrabold bg-emerald-600 text-white';
+        riskLevelBadge.textContent = 'Mức Xanh: An toàn / Ít rủi ro';
+        riskScoreBar.className = 'h-full rounded-full bg-emerald-600 transition-all duration-700';
+        riskGaugeArc.setAttribute('stroke', '#059669');
+      } else if (score < 70) {
+        scoreHeaderBox.className = 'rounded-2xl border border-amber-300 bg-amber-50/90 p-4 sm:p-6 space-y-4';
+        riskLevelBadge.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-sm font-extrabold bg-amber-500 text-white';
+        riskLevelBadge.textContent = 'Mức Vàng: Nghi ngờ — Cần xác minh lại';
+        riskScoreBar.className = 'h-full rounded-full bg-amber-500 transition-all duration-700';
+        riskGaugeArc.setAttribute('stroke', '#D97706');
+      } else {
+        scoreHeaderBox.className = 'rounded-2xl border border-red-300 bg-red-50/90 p-4 sm:p-6 space-y-4';
+        riskLevelBadge.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-sm font-extrabold bg-red-600 text-white';
+        riskLevelBadge.textContent = 'Mức Đỏ: Nguy cơ lừa đảo cao';
+        riskScoreBar.className = 'h-full rounded-full bg-red-600 transition-all duration-700';
+        riskGaugeArc.setAttribute('stroke', '#DC2626');
+      }
+
+      if (data.matched_scam) {
+        knowledgeMatchBadge.textContent = `Trùng khớp thủ đoạn đã học: ${data.matched_scam}`;
+      } else if (score >= 40 || data.is_new_variant) {
+        knowledgeMatchBadge.textContent = 'Phát hiện dấu hiệu thủ đoạn biến thể mới';
+      } else {
+        knowledgeMatchBadge.textContent = 'Chưa thấy trùng khớp thủ đoạn lừa đảo';
+      }
+
+      if (score >= 70) {
+        startCoolingOffCountdown();
+      } else {
+        clearCountdown();
+        document.getElementById('coolingOffBanner').classList.add('hidden');
+      }
+
+      const urgentBanner = document.getElementById('urgentPersonalBanner');
+      const urgentTextEl = document.getElementById('urgentPersonalText');
+      const verifyBtn = document.getElementById('verifyRealPersonBtn');
+      if (data.is_urgent_personal_case) {
+        urgentBanner.className = 'rounded-2xl bg-amber-50 border-2 border-amber-400 p-4 sm:p-5 space-y-3';
+        urgentTextEl.className = 'text-sm sm:text-base text-amber-900 leading-relaxed';
+        urgentTextEl.textContent = 'Kịch bản cấp cứu rất hay bị kẻ gian giả mạo, nhưng cũng có thể là việc thật. Hãy gọi video/gọi trực tiếp số quen của người thân để xác minh trước khi chuyển tiền!';
+        verifyBtn.classList.remove('hidden');
+      } else {
+        urgentBanner.classList.add('hidden');
+      }
+
+      const qrBox = document.getElementById('qrResultBox');
+      const qrContentEl = document.getElementById('qrResultContent');
+      if (data.qr_content) {
+        qrContentEl.textContent = data.qr_content;
+        qrBox.classList.remove('hidden');
+      } else {
+        qrBox.classList.add('hidden');
+      }
+
+      const redFlagsList = document.getElementById('redFlagsList');
+      const flags = Array.isArray(data.red_flags) ? data.red_flags.slice(0, 3) : [];
+      redFlagsList.innerHTML = flags.map((flag, idx) => `
+        <li class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm sm:text-base text-slate-800">
+          <span class="w-6 h-6 rounded-full bg-red-100 text-red-700 font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+          <span class="leading-relaxed break-words">${escapeHtml(flag)}</span>
+        </li>
+      `).join('');
+
+      const entitiesBox = document.getElementById('extractedEntitiesBox');
+      const entitiesGrid = document.getElementById('extractedEntitiesGrid');
+      const entities = data.extracted_entities || {};
+      const entityLabels = [
+        ['scammer_account', 'Số tài khoản'],
+        ['bank_name', 'Ngân hàng'],
+        ['amount', 'Số tiền'],
+        ['time', 'Thời gian'],
+        ['phone_or_link', 'SĐT / Link']
+      ];
+      const validEntityCards = entityLabels
+        .filter(([key]) => Boolean(entities[key]))
+        .map(([key, label]) => `
+          <div class="px-3 py-2 rounded-lg bg-white border border-slate-200">
+            <span class="block text-xs font-bold text-slate-500">${label}</span>
+            <span class="block font-bold text-slate-900 break-all">${escapeHtml(entities[key])}</span>
+          </div>
+        `);
+
+      if (validEntityCards.length > 0) {
+        entitiesGrid.innerHTML = validEntityCards.join('');
+        entitiesBox.classList.remove('hidden');
+      } else {
+        entitiesBox.classList.add('hidden');
+      }
+
+      riskCard.classList.remove('hidden');
+
+      const actionPanel = document.getElementById('actionPanelSection');
+      const learnBox = document.getElementById('learnBoxSection');
+      if (score >= 40) {
+        document.getElementById('escapeReplyBox').textContent = data.escape_reply || '';
+        const steps = Array.isArray(data.verification_steps) ? data.verification_steps : [];
+        document.getElementById('verificationStepsList').innerHTML = steps.map((step, i) => `
+          <li class="flex items-start gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-800 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+            <span>${escapeHtml(step)}</span>
+          </li>
+        `).join('');
+
+        switchActionBranch('not_transferred');
+        resetEmergencyToolsState();
+        actionPanel.classList.remove('hidden');
+
+        resetLearnBoxState();
+        learnBox.classList.remove('hidden');
+      } else {
+        actionPanel.classList.add('hidden');
+        learnBox.classList.add('hidden');
+      }
+
+      lucide.createIcons();
+      riskCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ------------------------------------------------------------------------
+    // KHỐI 3: TRỢ LÝ 2 NHÁNH, CHECKLIST, SOẠN ĐƠN & IN/PDF
+    // ------------------------------------------------------------------------
+    function switchActionBranch(branch) {
+      const btnSafe = document.getElementById('branchBtnSafe');
+      const btnEmerg = document.getElementById('branchBtnEmergency');
+      const panelSafe = document.getElementById('branchNotTransferred');
+      const panelEmerg = document.getElementById('branchTransferred');
+
+      if (branch === 'transferred') {
+        panelSafe.classList.add('hidden');
+        panelEmerg.classList.remove('hidden');
+        btnEmerg.className = 'min-h-[52px] p-3.5 sm:p-4 rounded-xl border-2 border-red-600 bg-red-600 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer shadow-sm';
+        btnSafe.className = 'min-h-[52px] p-3.5 sm:p-4 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer';
+      } else {
+        panelEmerg.classList.add('hidden');
+        panelSafe.classList.remove('hidden');
+        btnSafe.className = 'min-h-[52px] p-3.5 sm:p-4 rounded-xl border-2 border-slate-900 bg-slate-900 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer shadow-sm';
+        btnEmerg.className = 'min-h-[52px] p-3.5 sm:p-4 rounded-xl border-2 border-red-200 bg-red-50 text-red-800 hover:bg-red-100 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer';
+      }
+      lucide.createIcons();
+    }
+
+    function resetEmergencyToolsState() {
+      document.querySelectorAll('#emergencyChecklist input[type="checkbox"]').forEach((cb) => {
+        cb.checked = false;
+        const span = cb.nextElementSibling;
+        if (span) span.classList.remove('line-through', 'text-slate-400');
+      });
+      const progressLabel = document.getElementById('checklistProgress');
+      const progressBar = document.getElementById('checklistProgressBar');
+      progressLabel.textContent = '0/5 hoàn thành (0%)';
+      progressLabel.className = 'px-3 py-1 rounded-full bg-white border border-red-200 text-xs sm:text-sm font-bold text-red-700';
+      progressBar.style.width = '0%';
+      progressBar.className = 'h-full bg-red-600 rounded-full transition-all duration-300';
+
+      document.getElementById('docResultBox').classList.add('hidden');
+      document.getElementById('docErrorBox').classList.add('hidden');
+      document.getElementById('docContentTextarea').value = '';
+    }
+
+    function updateChecklistProgress(checkboxEl) {
+      const span = checkboxEl.nextElementSibling;
+      if (span) {
+        if (checkboxEl.checked) {
+          span.classList.add('line-through', 'text-slate-400');
+        } else {
+          span.classList.remove('line-through', 'text-slate-400');
+        }
+      }
+      const all = document.querySelectorAll('#emergencyChecklist input[type="checkbox"]');
+      const checked = Array.from(all).filter((c) => c.checked).length;
+      const pct = Math.round((checked / all.length) * 100);
+      const progressLabel = document.getElementById('checklistProgress');
+      const progressBar = document.getElementById('checklistProgressBar');
+
+      progressLabel.textContent = `${checked}/${all.length} hoàn thành (${pct}%)`;
+      progressBar.style.width = `${pct}%`;
+
+      if (checked === all.length) {
+        progressLabel.className = 'px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-xs sm:text-sm font-bold text-emerald-800';
+        progressBar.className = 'h-full bg-emerald-600 rounded-full transition-all duration-300';
+        showToast('Bạn đã hoàn tất đủ 5 bước cấp cứu ban đầu!', 'success');
+      } else {
+        progressLabel.className = 'px-3 py-1 rounded-full bg-white border border-red-200 text-xs sm:text-sm font-bold text-red-700';
+        progressBar.className = 'h-full bg-red-600 rounded-full transition-all duration-300';
+      }
+    }
+
+    async function generateDoc(docType) {
+      currentDocType = docType;
+
+      const btnPolice = document.getElementById('btnDocPolice');
+      const btnBank = document.getElementById('btnDocBank');
+      const loadingBox = document.getElementById('docLoadingBox');
+      const errorBox = document.getElementById('docErrorBox');
+      const resultBox = document.getElementById('docResultBox');
+
+      btnPolice.disabled = true;
+      btnBank.disabled = true;
+      errorBox.classList.add('hidden');
+      loadingBox.classList.remove('hidden');
+
+      const fallbackText = document.getElementById('evidenceText')?.value.trim() || '';
+
+      try {
+        const response = await fetch('/api/generate-doc', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            doc_type: docType,
+            evidence_text: currentEvidenceText || fallbackText,
+            extracted_text: currentAnalysis?.extracted_text || '',
+            extracted_entities: currentAnalysis?.extracted_entities || null,
+            analysis_summary: currentAnalysis?.summary || ''
+          })
+        });
+
+        let data = null;
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+
+        if (!response.ok) {
+          errorBox.textContent = data?.detail || 'Hệ thống AI đang bận, vui lòng thử lại sau vài giây.';
+          errorBox.classList.remove('hidden');
+          return;
+        }
+
+        document.getElementById('docTitlePreview').textContent = data.document_title || 'Mẫu hồ sơ khẩn cấp';
+        document.getElementById('docContentTextarea').value = data.document_content || '';
+        resultBox.classList.remove('hidden');
+        showToast('Đã soạn xong mẫu đơn hành chính!', 'success');
+      } catch (err) {
+        console.error('Lỗi soạn đơn:', err);
+        errorBox.textContent = 'Không thể kết nối máy chủ để soạn đơn. Vui lòng thử lại.';
+        errorBox.classList.remove('hidden');
+      } finally {
+        loadingBox.classList.add('hidden');
+        btnPolice.disabled = false;
+        btnBank.disabled = false;
+        lucide.createIcons();
+      }
+    }
+
+    async function copyTextById(elementId, buttonId) {
+      const el = document.getElementById(elementId);
+      const btn = document.getElementById(buttonId);
+      if (!el || !btn) return;
+      const text = 'value' in el ? el.value : el.textContent;
+      if (!text) return;
+
+      try {
+        await navigator.clipboard.writeText(text);
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = '<span>Đã sao chép ✓</span>';
+        showToast('Đã sao chép vào bộ nhớ tạm!', 'success');
+        setTimeout(() => {
+          btn.innerHTML = originalHtml;
+          lucide.createIcons();
+        }, 1800);
+      } catch {
+        if ('select' in el) {
+          el.select();
+          document.execCommand('copy');
+          showToast('Đã sao chép văn bản!', 'success');
+        }
+      }
+    }
+
+    function downloadDocTxt() {
+      const content = document.getElementById('docContentTextarea').value;
+      if (!content.trim()) return;
+
+      const filename = currentDocType === 'police_report'
+        ? 'don-trinh-bao-cong-an.txt'
+        : 'yeu-cau-tra-soat-ngan-hang.txt';
+
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`Đã tải xuống ${filename}`, 'success');
+    }
+
+    function printEmergencyDoc() {
+      const title = document.getElementById('docTitlePreview').textContent || 'HỒ SƠ KHẨN CẤP';
+      const content = document.getElementById('docContentTextarea').value || '';
+      if (!content.trim()) return;
+
+      document.getElementById('printDocumentTitle').textContent = title;
+      document.getElementById('printDocumentBody').textContent = content;
+      window.print();
+    }
+
+    // ------------------------------------------------------------------------
+    // KHỐI 4: VÒNG LẶP AI TỰ HỌC & ẨN DANH PII
+    // ------------------------------------------------------------------------
+    function resetLearnBoxState() {
+      hasContributedCurrentCase = false;
+      const btn = document.getElementById('learnSubmitBtn');
+      const btnText = document.getElementById('learnSubmitBtnText');
+      btn.disabled = false;
+      btnText.textContent = 'Đóng góp ca này để AI học bảo vệ cộng đồng';
+      document.getElementById('learnLoadingBox').classList.add('hidden');
+      document.getElementById('learnErrorBox').classList.add('hidden');
+      document.getElementById('learnSuccessBox').classList.add('hidden');
+    }
+
+    function formatPrivacyPreviewHtml(rawRedactedText) {
+      const escaped = escapeHtml(rawRedactedText || '');
+      return escaped.replace(
+        /(\[ĐÃ ẨN [^\]]+\])/g,
+        '<span class="inline-block px-1.5 py-0.5 mx-0.5 rounded bg-pink-100 text-momo-600 font-extrabold border border-pink-300 text-xs">$1</span>'
+      );
+    }
+
+    async function contributeScamCase() {
+      if (!currentAnalysis || hasContributedCurrentCase) return;
+
+      const btn = document.getElementById('learnSubmitBtn');
+      const btnText = document.getElementById('learnSubmitBtnText');
+      const loadingBox = document.getElementById('learnLoadingBox');
+      const errorBox = document.getElementById('learnErrorBox');
+      const successBox = document.getElementById('learnSuccessBox');
+
+      btn.disabled = true;
+      errorBox.classList.add('hidden');
+      loadingBox.classList.remove('hidden');
+
+      try {
+        const response = await fetch('/api/learn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            evidence_text: currentEvidenceText || '',
+            extracted_text: currentAnalysis.extracted_text || '',
+            extracted_entities: currentAnalysis.extracted_entities || null,
+            analysis_result: currentAnalysis
+          })
+        });
+
+        let data = null;
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+
+        if (!response.ok) {
+          btn.disabled = false;
+          errorBox.textContent = data?.detail || 'Hệ thống AI đang bận, vui lòng thử lại sau vài giây.';
+          errorBox.classList.remove('hidden');
+          return;
+        }
+
+        hasContributedCurrentCase = true;
+        btn.disabled = true;
+        btnText.textContent = 'Đã đóng góp vào Kho Tri Thức ✓';
+
+        document.getElementById('privacyPreviewContent').innerHTML = formatPrivacyPreviewHtml(data.redacted_preview);
+
+        const learned = data.scam_case || {};
+        const flagsHtml = (Array.isArray(learned.red_flags) ? learned.red_flags : [])
+          .map((f) => `<li class="flex items-start gap-1.5"><span class="text-red-500 font-bold">•</span><span>${escapeHtml(f)}</span></li>`)
+          .join('');
+        document.getElementById('learnedCardPreview').innerHTML = `
+          <div class="flex flex-wrap gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(learned.category || 'Khác')}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-pink-100 text-momo-600">Mới học</span>
+          </div>
+          <p class="font-extrabold text-slate-900 text-base">${escapeHtml(learned.title)}</p>
+          <p class="text-xs text-amber-900 bg-amber-50 p-2 rounded-lg border border-amber-200"><strong>Bẫy tâm lý:</strong> ${escapeHtml(learned.psychological_trap)}</p>
+          <ul class="space-y-1 text-xs text-slate-700">${flagsHtml}</ul>
+        `;
+        successBox.classList.remove('hidden');
+
+        if (learned && learned.title) {
+          knowledgeItems = [learned, ...knowledgeItems.filter((item) => item.id !== learned.id)];
+          updateKnowledgeStats();
+          renderKnowledgeCards();
+        } else {
+          await loadKnowledge(false);
+        }
+
+        const counterEl = document.getElementById('knowledgeCounter');
+        const counterBtn = document.getElementById('liveCounterBtn');
+        counterEl.textContent = String(data.total ?? knowledgeItems.length);
+        counterBtn.classList.add('ring-4', 'ring-pink-300', 'scale-105');
+        setTimeout(() => counterBtn.classList.remove('ring-4', 'ring-pink-300', 'scale-105'), 1600);
+        showToast('Đã lưu thủ đoạn mới vào Kho Tri Thức!', 'success');
+      } catch (err) {
+        console.error('Lỗi gọi /api/learn:', err);
+        btn.disabled = false;
+        errorBox.textContent = 'Không thể lưu ca mới lúc này. Vui lòng thử lại sau vài giây.';
+        errorBox.classList.remove('hidden');
+      } finally {
+        loadingBox.classList.add('hidden');
+        lucide.createIcons();
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // TAB 2: KHO TRI THỨC AI (THỐNG KÊ, TÌM KIẾM & LỌC NHÓM)
+    // ------------------------------------------------------------------------
+    function updateKnowledgeStats() {
+      const total = knowledgeItems.length;
+      const learned = knowledgeItems.filter((x) => x.source === 'Mới học').length;
+      const base = total - learned;
+
+      document.getElementById('statTotalCount').textContent = String(total);
+      document.getElementById('statBaseCount').textContent = String(base);
+      document.getElementById('statLearnedCount').textContent = String(learned);
+    }
+
+    function handleKnowledgeSearchInput() {
+      const input = document.getElementById('knowledgeSearch');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (input.value.trim().length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+      renderKnowledgeCards();
+    }
+
+    function clearKnowledgeSearch() {
+      const input = document.getElementById('knowledgeSearch');
+      input.value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      renderKnowledgeCards();
+      input.focus();
+    }
+
+    function setFilter(filterValue) {
+      activeFilter = filterValue;
+      const pills = document.querySelectorAll('.filter-pill');
+      pills.forEach((pill) => {
+        const isCurrent = pill.dataset.filter === filterValue;
+        if (isCurrent) {
+          pill.className = 'filter-pill px-4 min-h-[38px] rounded-full text-sm font-bold bg-slate-900 text-white transition cursor-pointer';
+        } else if (pill.dataset.filter === 'Mới học từ cộng đồng') {
+          pill.className = 'filter-pill px-4 min-h-[38px] rounded-full text-sm font-bold bg-pink-50 text-momo-600 border border-pink-200 hover:bg-pink-100 transition cursor-pointer';
+        } else {
+          pill.className = 'filter-pill px-4 min-h-[38px] rounded-full text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+        }
+      });
+      renderKnowledgeCards();
+    }
+
+    async function loadKnowledge(showLoading = false) {
+      const loadingEl = document.getElementById('knowledgeLoading');
+      const errorEl = document.getElementById('knowledgeError');
+      const counterEl = document.getElementById('knowledgeCounter');
+      const dbModeText = document.getElementById('dbModeText');
+
+      errorEl.classList.add('hidden');
+      if (showLoading) loadingEl.classList.remove('hidden');
+
+      try {
+        const response = await fetch('/api/knowledge');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        knowledgeItems = Array.isArray(data.items) ? data.items : [];
+        counterEl.textContent = String(data.total ?? knowledgeItems.length);
+        if (dbModeText) {
+          dbModeText.textContent = data.db_mode === 'supabase' ? 'Supabase Cloud' : 'Local JSON Fallback';
+        }
+        updateKnowledgeStats();
+        renderKnowledgeCards();
+      } catch (err) {
+        console.error('Lỗi tải Kho Tri Thức:', err);
+        errorEl.classList.remove('hidden');
+      } finally {
+        loadingEl.classList.add('hidden');
+      }
+    }
+
+    function renderKnowledgeCards() {
+      const gridEl = document.getElementById('knowledgeGrid');
+      const emptyEl = document.getElementById('knowledgeEmpty');
+      const countLabelEl = document.getElementById('knowledgeMatchCountLabel');
+      const keyword = (document.getElementById('knowledgeSearch')?.value || '').trim().toLowerCase();
+
+      const filtered = knowledgeItems.filter((item) => {
+        if (activeFilter === 'Mới học từ cộng đồng') {
+          if (item.source !== 'Mới học') return false;
+        } else if (activeFilter !== 'Tất cả') {
+          if (item.category !== activeFilter) return false;
+        }
+
+        if (!keyword) return true;
+        const redFlagsText = Array.isArray(item.red_flags) ? item.red_flags.join(' ') : '';
+        const haystack = [
+          item.title,
+          item.category,
+          item.psychological_trap,
+          redFlagsText,
+          item.prevention
+        ].join(' ').toLowerCase();
+        return haystack.includes(keyword);
+      });
+
+      filtered.sort((a, b) => {
+        if (a.source === 'Mới học' && b.source !== 'Mới học') return -1;
+        if (a.source !== 'Mới học' && b.source === 'Mới học') return 1;
+        return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+      });
+
+      if (countLabelEl) {
+        countLabelEl.textContent = `Đang hiển thị ${filtered.length} / ${knowledgeItems.length} thủ đoạn`;
+      }
+
+      if (filtered.length === 0) {
+        gridEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      gridEl.innerHTML = filtered.map((item) => {
+        const isNew = item.source === 'Mới học';
+        const sourceBadge = isNew
+          ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-pink-100 text-momo-600 border border-pink-200"><i data-lucide="sparkles" class="w-3 h-3"></i>Mới học</span>'
+          : '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">Nền tảng</span>';
+
+        const categoryBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(item.category || 'Khác')}</span>`;
+
+        const redFlags = Array.isArray(item.red_flags) ? item.red_flags : [];
+        const redFlagsHtml = redFlags.map((flag) => `
+          <li class="flex items-start gap-2 text-sm text-slate-700">
+            <span class="text-red-500 font-bold mt-0.5">•</span>
+            <span class="break-words">${escapeHtml(flag)}</span>
+          </li>
+        `).join('');
+
+        return `
+          <article class="bg-white rounded-2xl border ${isNew ? 'border-pink-200 ring-1 ring-pink-100' : 'border-slate-200'} shadow-sm p-5 sm:p-6 flex flex-col justify-between gap-4 hover:shadow-md transition">
+            <div class="space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                ${categoryBadge}
+                ${sourceBadge}
+              </div>
+
+              <h3 class="text-lg font-extrabold text-slate-900 leading-snug break-words">
+                ${escapeHtml(item.title)}
+              </h3>
+
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200/80">
+                <p class="text-xs font-bold uppercase tracking-wide text-amber-800 mb-0.5">Bẫy tâm lý</p>
+                <p class="text-sm text-amber-950 font-medium break-words">${escapeHtml(item.psychological_trap)}</p>
+              </div>
+
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-1.5">Dấu hiệu nhận biết</p>
+                <ul class="space-y-1.5">
+                  ${redFlagsHtml}
+                </ul>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100">
+              <p class="text-xs font-bold uppercase tracking-wide text-emerald-700 mb-1">Cách phòng tránh</p>
+              <p class="text-sm text-slate-700 leading-relaxed break-words">${escapeHtml(item.prevention)}</p>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // ------------------------------------------------------------------------
+    // KHỞI TẠO SỰ KIỆN TOÀN CỤC (PASTE ẢNH, CTRL+ENTER, ESC LIGHTBOX)
+    // ------------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        if (localStorage.getItem('antiscam_large_text') === '1') {
+          applyLargeTextState(true);
+        }
+      } catch {
+        // Bỏ qua
+      }
+
+      const textarea = document.getElementById('evidenceText');
+      if (textarea) {
+        textarea.addEventListener('keydown', (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            analyzeEvidence();
+          }
+        });
+      }
+
+      window.addEventListener('paste', (event) => {
+        const items = event.clipboardData?.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) {
+              event.preventDefault();
+              validateAndSetFile(file);
+              showToast('Đã dán ảnh từ bộ nhớ tạm!', 'success');
+              break;
+            }
+          }
+        }
+      });
+
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          closeImageLightbox();
+        }
+      });
+
+      lucide.createIcons();
+      loadKnowledge(true);
+    });
+  </script>
+</body>
+</html>
