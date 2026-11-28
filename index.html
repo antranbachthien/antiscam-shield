@@ -522,6 +522,105 @@
           </div>
         </div>
 
+        <!-- KHỐI PHỤ: BÁO CÁO AI BỎ SÓT (CHỈ HIỆN KHI risk_score < 40, NGAY DƯỚI HỘP ĐIỂM) -->
+        <div id="missedReportSection" class="hidden animate-fade-up rounded-2xl bg-amber-50/70 border-2 border-amber-300 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                Phản hồi huấn luyện (AI bỏ sót?)
+              </span>
+              <p class="text-sm sm:text-base font-bold text-slate-900">
+                AI đánh giá ít rủi ro, nhưng bạn nhận thấy đây là tin lừa đảo bị bỏ sót?
+              </p>
+            </div>
+            <button
+              id="toggleMissedFormBtn"
+              type="button"
+              onclick="toggleMissedReportForm()"
+              class="shrink-0 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm shadow-xs transition cursor-pointer"
+            >
+              <i data-lucide="flag" class="w-4 h-4"></i>
+              <span>Báo cáo AI bỏ sót</span>
+            </button>
+          </div>
+
+          <div id="missedReportFormBox" class="hidden space-y-3 pt-2 border-t border-amber-200">
+            <div>
+              <label for="missedReasonInput" class="block text-sm font-bold text-slate-800 mb-1.5">
+                Mô tả ngắn lý do đây là lừa đảo (tối thiểu 10 ký tự — hệ thống vẫn tự động ẩn danh PII):
+              </label>
+              <textarea
+                id="missedReasonInput"
+                rows="3"
+                placeholder="Ví dụ: Đây là bài dụ chốt số lô đề / lôi kéo vào nhóm kín Telegram lừa nộp tiền..."
+                class="w-full p-3 text-sm sm:text-base rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+              ></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onclick="toggleMissedReportForm(false)"
+                class="px-4 min-h-[42px] rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-sm font-bold transition cursor-pointer"
+              >
+                Đóng
+              </button>
+              <button
+                id="missedSubmitBtn"
+                type="button"
+                onclick="submitMissedScamReport()"
+                class="px-5 min-h-[44px] rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold flex items-center gap-2 transition cursor-pointer disabled:bg-emerald-600 disabled:hover:bg-emerald-600 disabled:cursor-not-allowed"
+              >
+                <i data-lucide="send" class="w-4 h-4 shrink-0"></i>
+                <span id="missedSubmitBtnText">Gửi báo cáo để AI học ngay</span>
+              </button>
+            </div>
+
+            <div id="missedLoadingBox" class="hidden flex items-center gap-2.5 text-sm font-bold text-amber-900 bg-white border border-amber-200 rounded-xl p-3">
+              <div class="w-4 h-4 border-2 border-amber-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+              <span>Đang ẩn danh PII &amp; nạp thủ đoạn bị bỏ sót vào Kho Tri Thức...</span>
+            </div>
+
+            <div id="missedErrorBox" class="hidden rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700 font-medium"></div>
+
+            <div id="missedSuccessBox" class="hidden space-y-4 pt-1">
+              <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 text-emerald-900 font-bold text-sm sm:text-base">
+                  <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
+                  <span>Đã ghi nhận báo cáo bỏ sót và cập nhật Kho Tri Thức!</span>
+                </div>
+                <button
+                  type="button"
+                  onclick="switchTab('knowledge')"
+                  class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+                >
+                  <span>Xem ngay trong Kho Tri Thức</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="rounded-xl bg-white border border-slate-200 p-4 space-y-2">
+                  <p class="text-xs font-extrabold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+                    <i data-lucide="eye-off" class="w-4 h-4 text-momo-600"></i>
+                    <span>Khung xem trước đã ẩn danh (Privacy Preview)</span>
+                  </p>
+                  <div id="missedPrivacyPreviewContent" class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words bg-slate-50 p-3.5 rounded-lg border border-slate-200"></div>
+                </div>
+
+                <div class="rounded-xl bg-white border border-pink-200 p-4 space-y-2">
+                  <p class="text-xs font-extrabold uppercase tracking-wide text-momo-600 flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>Thẻ thủ đoạn AI vừa học từ báo cáo</span>
+                  </p>
+                  <div id="missedLearnedCardPreview" class="space-y-2 text-sm text-slate-700"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Hộp hiển thị nội dung giải mã QR (chỉ hiển thị text thuần select-all, KHÔNG tạo link bấm nhầm) -->
         <div
           id="qrResultBox"
@@ -573,107 +672,6 @@
             <i data-lucide="arrow-up-circle" class="w-4 h-4"></i>
             <span>Kiểm tra tình huống khác</span>
           </button>
-        </div>
-      </div>
-
-      <!-- ================================================================== -->
-      <!-- KHỐI PHỤ: BÁO CÁO AI BỎ SÓT (CHỈ HIỆN KHI risk_score < 40)        -->
-      <!-- ================================================================== -->
-      <div id="missedReportSection" class="hidden animate-fade-up bg-white rounded-2xl border border-amber-300 shadow-sm p-4 sm:p-6 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="space-y-1">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-              <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
-              Phản hồi huấn luyện (False Negative)
-            </span>
-            <p class="text-sm sm:text-base font-bold text-slate-900">
-              AI đánh giá ít rủi ro, nhưng bạn nghi ngờ đây là thủ đoạn lừa đảo tinh vi bị bỏ sót?
-            </p>
-          </div>
-          <button
-            id="toggleMissedFormBtn"
-            type="button"
-            onclick="toggleMissedReportForm()"
-            class="shrink-0 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border-2 border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-900 font-extrabold text-sm transition cursor-pointer"
-          >
-            <i data-lucide="flag" class="w-4 h-4"></i>
-            <span>Báo cáo AI bỏ sót</span>
-          </button>
-        </div>
-
-        <div id="missedReportFormBox" class="hidden space-y-3 pt-2 border-t border-amber-100">
-          <div>
-            <label for="missedReasonInput" class="block text-sm font-bold text-slate-800 mb-1.5">
-              Mô tả ngắn lý do đây là lừa đảo (tối thiểu 10 ký tự — hệ thống vẫn tự động ẩn danh PII):
-            </label>
-            <textarea
-              id="missedReasonInput"
-              rows="3"
-              placeholder="Ví dụ: Số tài khoản này mạo danh shop cũ và ép chuyển tiền cọc trước qua link lạ..."
-              class="w-full p-3 text-sm sm:text-base rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
-            ></textarea>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-end gap-2.5">
-            <button
-              type="button"
-              onclick="toggleMissedReportForm(false)"
-              class="px-4 min-h-[42px] rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-sm font-bold transition cursor-pointer"
-            >
-              Đóng
-            </button>
-            <button
-              id="missedSubmitBtn"
-              type="button"
-              onclick="submitMissedScamReport()"
-              class="px-5 min-h-[44px] rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold flex items-center gap-2 transition cursor-pointer disabled:bg-emerald-600 disabled:hover:bg-emerald-600 disabled:cursor-not-allowed"
-            >
-              <i data-lucide="send" class="w-4 h-4 shrink-0"></i>
-              <span id="missedSubmitBtnText">Gửi báo cáo để AI học ngay</span>
-            </button>
-          </div>
-
-          <div id="missedLoadingBox" class="hidden flex items-center gap-2.5 text-sm font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">
-            <div class="w-4 h-4 border-2 border-amber-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
-            <span>Đang ẩn danh PII &amp; nạp thủ đoạn bị bỏ sót vào Kho Tri Thức...</span>
-          </div>
-
-          <div id="missedErrorBox" class="hidden rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700 font-medium"></div>
-
-          <div id="missedSuccessBox" class="hidden space-y-4 pt-1">
-            <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5 text-emerald-900 font-bold text-sm sm:text-base">
-                <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
-                <span>Đã ghi nhận báo cáo bỏ sót và cập nhật Kho Tri Thức!</span>
-              </div>
-              <button
-                type="button"
-                onclick="switchTab('knowledge')"
-                class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
-              >
-                <span>Xem ngay trong Kho Tri Thức</span>
-                <i data-lucide="arrow-right" class="w-4 h-4"></i>
-              </button>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
-                <p class="text-xs font-extrabold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
-                  <i data-lucide="eye-off" class="w-4 h-4 text-momo-600"></i>
-                  <span>Khung xem trước đã ẩn danh (Privacy Preview)</span>
-                </p>
-                <div id="missedPrivacyPreviewContent" class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words bg-white p-3.5 rounded-lg border border-slate-200"></div>
-              </div>
-
-              <div class="rounded-xl bg-white border border-pink-200 p-4 space-y-2">
-                <p class="text-xs font-extrabold uppercase tracking-wide text-momo-600 flex items-center gap-1.5">
-                  <i data-lucide="sparkles" class="w-4 h-4"></i>
-                  <span>Thẻ thủ đoạn AI vừa học từ báo cáo</span>
-                </p>
-                <div id="missedLearnedCardPreview" class="space-y-2 text-sm text-slate-700"></div>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -989,14 +987,103 @@
               Tổng hợp các thủ đoạn phổ biến tại Việt Nam và những biến thể mới do cộng đồng đóng góp.
             </p>
           </div>
-          <button
-            type="button"
-            onclick="loadKnowledge(true)"
-            class="self-start inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-          >
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-            <span>Làm mới</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onclick="toggleDirectTeachForm()"
+              class="inline-flex items-center gap-1.5 px-4 min-h-[42px] rounded-xl bg-momo-600 hover:bg-pink-800 text-white text-sm font-extrabold shadow-xs transition cursor-pointer"
+            >
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>+ Dạy AI thủ đoạn mới</span>
+            </button>
+            <button
+              type="button"
+              onclick="loadKnowledge(true)"
+              class="inline-flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            >
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>Làm mới</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Khung Dạy AI thủ đoạn mới trực tiếp ở Tab 2 -->
+        <div id="directTeachBox" class="hidden rounded-2xl bg-pink-50/70 border border-pink-200 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <i data-lucide="brain-circuit" class="w-5 h-5 text-momo-600 shrink-0"></i>
+              <span>Dạy trực tiếp cho AI một thủ đoạn lừa đảo mới (tự động ẩn danh PII)</span>
+            </p>
+            <button
+              type="button"
+              onclick="toggleDirectTeachForm(false)"
+              class="w-8 h-8 rounded-lg hover:bg-pink-100 text-slate-600 flex items-center justify-center cursor-pointer"
+              title="Đóng khung dạy AI"
+            >
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div>
+              <label for="directTeachEvidence" class="block text-xs sm:text-sm font-bold text-slate-800 mb-1">
+                1. Đoạn chat / bài đăng / tin nhắn lừa đảo mẫu:
+              </label>
+              <textarea
+                id="directTeachEvidence"
+                rows="3"
+                placeholder="Dán nội dung đoạn chat hoặc bài đăng lừa đảo tại đây..."
+                class="w-full p-3 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-momo-500"
+              ></textarea>
+            </div>
+            <div>
+              <label for="directTeachReason" class="block text-xs sm:text-sm font-bold text-slate-800 mb-1">
+                2. Dấu hiệu bất thường / lý do đây là lừa đảo (tối thiểu 10 ký tự):
+              </label>
+              <textarea
+                id="directTeachReason"
+                rows="3"
+                placeholder="Ví dụ: Dụ chốt số lô đề, lôi kéo vào nhóm kín Telegram rồi thu phí thành viên VIP..."
+                class="w-full p-3 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-momo-500"
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <button
+              id="directTeachSubmitBtn"
+              type="button"
+              onclick="submitDirectTeachScam()"
+              class="px-5 min-h-[44px] rounded-xl bg-momo-600 hover:bg-pink-800 text-white text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer disabled:bg-emerald-600"
+            >
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span id="directTeachSubmitBtnText">Dạy AI &amp; Lưu vào Kho Tri Thức</span>
+            </button>
+          </div>
+
+          <div id="directTeachLoadingBox" class="hidden flex items-center gap-2 text-sm font-bold text-momo-600 bg-white border border-pink-200 rounded-xl p-3">
+            <div class="w-4 h-4 border-2 border-momo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+            <span>Đang ẩn danh PII và nạp thủ đoạn mới lên Supabase Cloud...</span>
+          </div>
+
+          <div id="directTeachErrorBox" class="hidden rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700 font-medium"></div>
+
+          <div id="directTeachSuccessBox" class="hidden space-y-3">
+            <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm font-bold text-emerald-900 flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
+              <span>Đã dạy AI thành công và cập nhật lên Kho Tri Thức!</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-1">
+                <p class="text-xs font-extrabold uppercase text-slate-500">Privacy Preview (Đã ẩn PII)</p>
+                <div id="directTeachPrivacyPreview" class="text-xs sm:text-sm text-slate-700 whitespace-pre-wrap break-words bg-slate-50 p-2.5 rounded-lg border border-slate-200"></div>
+              </div>
+              <div class="rounded-xl bg-white border border-pink-200 p-3 space-y-1">
+                <p class="text-xs font-extrabold uppercase text-momo-600">Thẻ thủ đoạn vừa học</p>
+                <div id="directTeachCardPreview" class="space-y-1.5 text-xs sm:text-sm text-slate-700"></div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Ô tìm kiếm từ khóa có nút X xóa nhanh -->
@@ -1927,6 +2014,9 @@
     async function submitLearnRequest({
       isMissedReport,
       userReason,
+      evidenceOverride,
+      skipAnalysisGuard = false,
+      lockAfterSave = true,
       btn,
       btnText,
       doneLabel,
@@ -1936,8 +2026,9 @@
       previewEl,
       cardEl
     }) {
-      if (!currentAnalysis || hasContributedCurrentCase) return;
+      if (!skipAnalysisGuard && (!currentAnalysis || hasContributedCurrentCase)) return;
 
+      const originalLabel = btnText.textContent;
       btn.disabled = true;
       errorBox.classList.add('hidden');
       loadingBox.classList.remove('hidden');
@@ -1947,10 +2038,10 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            evidence_text: currentEvidenceText || '',
-            extracted_text: currentAnalysis.extracted_text || '',
-            extracted_entities: currentAnalysis.extracted_entities || null,
-            analysis_result: currentAnalysis,
+            evidence_text: evidenceOverride !== undefined ? evidenceOverride : (currentEvidenceText || ''),
+            extracted_text: evidenceOverride !== undefined ? '' : (currentAnalysis?.extracted_text || ''),
+            extracted_entities: evidenceOverride !== undefined ? null : (currentAnalysis?.extracted_entities || null),
+            analysis_result: evidenceOverride !== undefined ? { risk_score: 0 } : (currentAnalysis || {}),
             is_missed_report: Boolean(isMissedReport),
             user_reason: userReason || ''
           })
@@ -1970,9 +2061,14 @@
           return;
         }
 
-        hasContributedCurrentCase = true;
-        btn.disabled = true;
-        btnText.textContent = doneLabel;
+        if (lockAfterSave) {
+          hasContributedCurrentCase = true;
+          btn.disabled = true;
+          btnText.textContent = doneLabel;
+        } else {
+          btn.disabled = false;
+          btnText.textContent = originalLabel;
+        }
 
         previewEl.innerHTML = formatPrivacyPreviewHtml(data.redacted_preview);
 
@@ -2054,6 +2150,59 @@
         previewEl: document.getElementById('missedPrivacyPreviewContent'),
         cardEl: document.getElementById('missedLearnedCardPreview')
       });
+    }
+
+    function toggleDirectTeachForm(forceOpen) {
+      const box = document.getElementById('directTeachBox');
+      if (!box) return;
+      const shouldShow = typeof forceOpen === 'boolean' ? forceOpen : box.classList.contains('hidden');
+      box.classList.toggle('hidden', !shouldShow);
+      if (shouldShow) {
+        document.getElementById('directTeachErrorBox')?.classList.add('hidden');
+        setTimeout(() => document.getElementById('directTeachEvidence')?.focus(), 100);
+      }
+      lucide.createIcons();
+    }
+
+    async function submitDirectTeachScam() {
+      const evEl = document.getElementById('directTeachEvidence');
+      const reasonEl = document.getElementById('directTeachReason');
+      const errorBox = document.getElementById('directTeachErrorBox');
+
+      const evText = (evEl?.value || '').trim();
+      const reasonText = (reasonEl?.value || '').trim();
+      if (!evText) {
+        errorBox.textContent = 'Vui lòng dán nội dung tin nhắn hoặc bài đăng lừa đảo mẫu trước khi lưu.';
+        errorBox.classList.remove('hidden');
+        evEl?.focus();
+        return;
+      }
+      if (reasonText.length < 10) {
+        errorBox.textContent = 'Vui lòng nhập dấu hiệu bất thường / lý do (tối thiểu 10 ký tự).';
+        errorBox.classList.remove('hidden');
+        reasonEl?.focus();
+        return;
+      }
+
+      await submitLearnRequest({
+        isMissedReport: true,
+        userReason: reasonText,
+        evidenceOverride: evText,
+        skipAnalysisGuard: true,
+        lockAfterSave: false,
+        btn: document.getElementById('directTeachSubmitBtn'),
+        btnText: document.getElementById('directTeachSubmitBtnText'),
+        doneLabel: 'Dạy AI & Lưu vào Kho Tri Thức',
+        loadingBox: document.getElementById('directTeachLoadingBox'),
+        errorBox: errorBox,
+        successBox: document.getElementById('directTeachSuccessBox'),
+        previewEl: document.getElementById('directTeachPrivacyPreview'),
+        cardEl: document.getElementById('directTeachCardPreview')
+      });
+      if (!document.getElementById('directTeachSuccessBox')?.classList.contains('hidden')) {
+        evEl.value = '';
+        reasonEl.value = '';
+      }
     }
 
     // ------------------------------------------------------------------------

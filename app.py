@@ -478,18 +478,30 @@ def normalize_analysis_result(
         score = 50
     score = max(0, min(100, score))
 
-    if score < 40:
-        level = "Xanh"
-    elif score < 70:
-        level = "Vàng"
-    else:
-        level = "Đỏ"
-
     matched_scam = raw.get("matched_scam")
     if isinstance(matched_scam, str):
         matched_scam = matched_scam.strip() or None
     else:
         matched_scam = None
+
+    is_new_variant = bool(raw.get("is_new_variant", False))
+    is_urgent_personal_case = bool(raw.get("is_urgent_personal_case", False))
+
+    # Chốt chặn nhất quán: không bao giờ chấm Mức Xanh (< 40) khi AI đã nhận diện dấu hiệu thủ đoạn hoặc cần xác minh
+    if matched_scam:
+        score = max(score, 65)
+    if is_new_variant:
+        score = max(score, 55)
+    if is_urgent_personal_case:
+        score = max(score, 55)
+
+    if score < 40:
+        level = "Xanh"
+        is_new_variant = False
+    elif score < 70:
+        level = "Vàng"
+    else:
+        level = "Đỏ"
 
     ai_qr = raw.get("qr_content")
     ai_qr_str = ai_qr.strip() if isinstance(ai_qr, str) and ai_qr.strip() else None
@@ -557,8 +569,8 @@ def normalize_analysis_result(
         "risk_score": score,
         "risk_level": level,
         "matched_scam": matched_scam,
-        "is_new_variant": bool(raw.get("is_new_variant", matched_scam is None and score >= 40)),
-        "is_urgent_personal_case": bool(raw.get("is_urgent_personal_case", False)),
+        "is_new_variant": is_new_variant,
+        "is_urgent_personal_case": is_urgent_personal_case,
         "qr_content": final_qr,
         "summary": summary,
         "red_flags": red_flags,
@@ -585,8 +597,11 @@ def mask_remaining_pii(text: str) -> str:
 # ==============================================================================
 @app.get("/", include_in_schema=False)
 async def serve_home() -> FileResponse:
-    """Trả về toàn bộ giao diện người dùng từ file index.html."""
-    return FileResponse(INDEX_FILE)
+    """Trả về toàn bộ giao diện người dùng từ file index.html (chống cache để luôn nhận bản mới nhất)."""
+    return FileResponse(
+        INDEX_FILE,
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+    )
 
 
 @app.get("/api/health")
@@ -664,16 +679,20 @@ async def analyze_scam(
     system_instruction = (
         "Bạn là chuyên gia phân tích phòng chống lừa đảo tài chính tại Việt Nam cho ứng dụng AI Anti-Scam Shield. "
         "Nhiệm vụ: Đánh giá rủi ro chính xác, khách quan, bảo vệ người dùng khỏi bẫy tâm lý nhưng KHÔNG báo động giả với giao dịch bình thường.\n"
+        "THANG ĐIỂM CHUẨN BẮT BUỘC:\n"
+        "- 0–25 (Xanh): CHỈ dùng cho tin nhắn/giao dịch sinh hoạt hoàn toàn minh bạch, KHÔNG có bất kỳ dấu hiệu lừa đảo, cờ bạc, lô đề hay lôi kéo nhóm kín nào; bắt buộc matched_scam = null và is_new_variant = false.\n"
+        "- 45–69 (Vàng — Nghi ngờ): Dấu hiệu dụ dỗ mập mờ, mời vào nhóm kín Zalo/Telegram lạ, kịch bản người thân cấp cứu cần xác minh, hoặc tin mồi chài ban đầu.\n"
+        "- 70–100 (Đỏ — Nguy cơ cao): Chốt số lô đề / soi cầu / cờ bạc online / bán số / cam kết trúng thưởng-lãi cao, giả danh công an/ngân hàng/nhà mạng, gửi link cài APK/QR giả, fake bill, đòi chuyển tiền/nạp phí/đọc OTP/CVV.\n"
         "QUY TẮC BẮT BUỘC:\n"
         "1. Chỉ trả về đúng 1 JSON object hợp lệ.\n"
         "2. TUYỆT ĐỐI KHÔNG tự bịa số tổng đài ngân hàng, số điện thoại công an hoặc số điều luật cụ thể.\n"
         "3. Với giao dịch bình thường, minh bạch (ví dụ chuyển tiền ăn trưa, mua hàng rõ ràng từ người quen không có dấu hiệu ép buộc/link lạ), "
-        "phải chấm risk_score thấp (0–30) và risk_level = 'Xanh'.\n"
+        "phải chấm risk_score thấp (0–25), risk_level = 'Xanh', matched_scam = null và is_new_variant = false.\n"
         "4. Với tình huống nhạy cảm như 'người thân bị tai nạn/cấp cứu ở bệnh viện cần chuyển tiền gấp', "
         "bắt buộc đặt is_urgent_personal_case = true, chấm mức Vàng/cẩn trọng (khoảng 55–75 tùy mức độ nghi vấn) "
         "và hướng dẫn gọi video/gọi trực tiếp số quen của người thân để xác minh.\n"
         "5. Đối chiếu chặt chẽ với Kho Tri Thức bên dưới; nếu khớp thì điền chính xác tên thủ đoạn vào matched_scam và is_new_variant = false. "
-        "Nếu là chiêu trò mới hoặc biến thể chưa có trong Kho Tri Thức nhưng rủi ro >= 40, đặt matched_scam = null và is_new_variant = true.\n"
+        "Nếu là chiêu trò mới hoặc biến thể chưa có trong Kho Tri Thức (kể cả lô đề, cờ bạc, dẫn dụ nhóm kín) thì BẮT BUỘC chấm risk_score >= 55, matched_scam = null và is_new_variant = true.\n"
         "6. red_flags phải gồm ĐÚNG 3 câu tiếng Việt đời thường, ngắn gọn (mỗi câu tối đa khoảng 20 chữ), chỉ thẳng chi tiết bất thường trong bằng chứng.\n"
         "7. Bóc tách đầy đủ chữ trên ảnh kết hợp văn bản người dùng vào extracted_text, và điền các thực thể tìm thấy vào extracted_entities."
     )
