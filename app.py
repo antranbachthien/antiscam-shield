@@ -50,11 +50,11 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10MB
-MAX_IMAGE_SIDE = 1024
+MAX_IMAGE_SIDE = 1280
 MIN_IMAGE_DIM = 120
 BLUR_LAPLACIAN_THRESHOLD = 12.0
-GEMINI_TIMEOUT_SEC = 25.0
-GEMINI_TIMEOUT_MS = 25000
+GEMINI_TIMEOUT_SEC = 30.0
+GEMINI_TIMEOUT_MS = 30000
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
@@ -259,14 +259,18 @@ def decode_qr_from_pil(rgb_image: Image.Image) -> str | None:
 
 def assess_image_sharpness(rgb_image: Image.Image) -> dict[str, Any]:
     """
-    Đánh giá độ nét của ảnh bằng độ phân giải tối thiểu và phương sai Laplacian (OpenCV).
-    Tránh báo nhầm ảnh nét nhưng chặn nhanh ảnh quá mờ nhòe / vỡ nét.
+    Đánh giá độ nét và bố cục của ảnh bằng độ phân giải tối thiểu, tỷ lệ khung hình
+    và phương sai Laplacian (OpenCV). Tránh báo nhầm ảnh nét nhưng chặn nhanh ảnh quá mờ nhòe / vỡ nét.
     """
     width, height = rgb_image.size
+    aspect_ratio = max(width, height) / max(1, min(width, height))
+    is_wide_collage = aspect_ratio >= 2.2 and min(width, height) < 520
+
     if min(width, height) < MIN_IMAGE_DIM:
         return {
             "is_too_blurry": True,
             "blur_score": 0.0,
+            "is_wide_collage": is_wide_collage,
             "note": (
                 "Độ phân giải ảnh quá thấp (ảnh quá nhỏ) nên AI không thể đọc rõ nội dung chi tiết. "
                 "Vui lòng gửi lại ảnh rõ nét hơn."
@@ -281,19 +285,25 @@ def assess_image_sharpness(rgb_image: Image.Image) -> dict[str, Any]:
         lap_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
     except Exception as exc:
         logger.warning("Không đo được độ nét ảnh (%s) -> bỏ qua kiểm tra OpenCV.", exc)
-        return {"is_too_blurry": False, "blur_score": None, "note": None}
+        return {"is_too_blurry": False, "blur_score": None, "is_wide_collage": False, "note": None}
 
     if lap_var < BLUR_LAPLACIAN_THRESHOLD:
         return {
             "is_too_blurry": True,
             "blur_score": round(lap_var, 2),
+            "is_wide_collage": is_wide_collage,
             "note": (
                 "Hình ảnh tải lên quá mờ nhòe, không đủ độ nét để AI đọc chữ, số tài khoản hoặc chi tiết biên lai. "
                 "Vui lòng chụp/gửi lại ảnh rõ nét hơn."
             ),
         }
 
-    return {"is_too_blurry": False, "blur_score": round(lap_var, 2), "note": None}
+    return {
+        "is_too_blurry": False,
+        "blur_score": round(lap_var, 2),
+        "is_wide_collage": is_wide_collage,
+        "note": None,
+    }
 
 
 def validate_and_process_image(
@@ -359,7 +369,7 @@ def validate_and_process_image(
     quality_info = assess_image_sharpness(rgb_img)
     qr_content = decode_qr_from_pil(rgb_img)
 
-    # Thu nhỏ ảnh cạnh dài nhất tối đa 1024px để tối ưu tốc độ phản hồi 2–4 giây
+    # Thu nhỏ ảnh cạnh dài nhất tối đa 1280px để giữ độ nét chữ cho ảnh chụp màn hình & tối ưu tốc độ
     if max(rgb_img.size) > MAX_IMAGE_SIDE:
         rgb_img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.Resampling.LANCZOS)
 
@@ -400,21 +410,96 @@ def clean_and_parse_json(raw_text: str) -> dict[str, Any]:
 
 
 FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
-GEMINI_ATTEMPT_TIMEOUT_MS = 15000
+GEMINI_ATTEMPT_TIMEOUT_MS = 12000
+
+GEMINI_SAFETY_SETTINGS = [
+    genai_types.SafetySetting(
+        category=genai_types.HarmCategory.HARM_CATEGORY_HARASSMENT,
+        threshold=genai_types.HarmBlockThreshold.BLOCK_NONE,
+    ),
+    genai_types.SafetySetting(
+        category=genai_types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+        threshold=genai_types.HarmBlockThreshold.BLOCK_NONE,
+    ),
+    genai_types.SafetySetting(
+        category=genai_types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+        threshold=genai_types.HarmBlockThreshold.BLOCK_NONE,
+    ),
+    genai_types.SafetySetting(
+        category=genai_types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+        threshold=genai_types.HarmBlockThreshold.BLOCK_NONE,
+    ),
+    genai_types.SafetySetting(
+        category=genai_types.HarmCategory.HARM_CATEGORY_CIVIC_INTEGRITY,
+        threshold=genai_types.HarmBlockThreshold.BLOCK_NONE,
+    ),
+]
+
+
+class GeminiEmptyResponseError(Exception):
+    """Lỗi xảy ra khi toàn bộ model Gemini dự phòng đều trả về phản hồi rỗng hoặc không đọc được."""
+
+
+def _extract_gemini_text(response: Any) -> tuple[str, str]:
+    """
+    Trích xuất text an toàn từ phản hồi Gemini, đồng thời thu thập thông tin chẩn đoán
+    (block_reason, finish_reason) để ghi log và fallback khi phản hồi bị rỗng/bị lọc.
+    """
+    text = ""
+    try:
+        raw = getattr(response, "text", None)
+        if isinstance(raw, str):
+            text = raw.strip()
+    except Exception:
+        text = ""
+
+    candidates = getattr(response, "candidates", None) or []
+    if not text and candidates:
+        parts_text: list[str] = []
+        for cand in candidates:
+            content = getattr(cand, "content", None)
+            parts = getattr(content, "parts", None) or []
+            for part in parts:
+                if getattr(part, "thought", False):
+                    continue
+                part_text = getattr(part, "text", None)
+                if isinstance(part_text, str) and part_text.strip():
+                    parts_text.append(part_text.strip())
+            if parts_text:
+                break
+        text = "\n".join(parts_text).strip()
+
+    diag_parts: list[str] = []
+    prompt_feedback = getattr(response, "prompt_feedback", None)
+    block_reason = getattr(prompt_feedback, "block_reason", None)
+    if block_reason:
+        diag_parts.append(f"block_reason={block_reason}")
+    if candidates:
+        finish_reason = getattr(candidates[0], "finish_reason", None)
+        if finish_reason:
+            diag_parts.append(f"finish_reason={finish_reason}")
+    elif not block_reason:
+        diag_parts.append("no_candidates")
+
+    return text, ", ".join(diag_parts)
 
 
 async def call_gemini_json(
     prompt_parts: list[Any],
     system_instruction: str,
     temperature: float = 0.2,
+    raise_on_empty: bool = False,
 ) -> dict[str, Any]:
     """
-    Gọi Google Gemini API với timeout tổng 25 giây, tự động fallback sang model dự phòng
-    nếu gặp lỗi quá tải/404 và chuyển toàn bộ lỗi sang tiếng Việt thân thiện.
+    Gọi Google Gemini API với timeout tổng 30 giây, cấu hình safety phù hợp cho nội dung
+    chống lừa đảo và tự động fallback cả khi model lỗi HTTP, trả rỗng hoặc JSON lỗi.
     """
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     configured_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
     candidate_models = list(dict.fromkeys([configured_model, *FALLBACK_GEMINI_MODELS]))
+    attempt_plan: list[tuple[str, bool]] = [(m, True) for m in candidate_models] + [
+        (candidate_models[-1], False)
+    ]
 
     if not api_key:
         raise HTTPException(
@@ -422,46 +507,95 @@ async def call_gemini_json(
             detail="Chưa cấu hình GEMINI_API_KEY trong file .env. Vui lòng thêm khóa API và khởi động lại server.",
         )
 
-    def _invoke_sync() -> str:
+    def _invoke_sync() -> dict[str, Any]:
         client = genai.Client(
             api_key=api_key,
-            http_options=genai_types.HttpOptions(timeout=GEMINI_ATTEMPT_TIMEOUT_MS),
+            http_options=genai_types.HttpOptions(
+                timeout=GEMINI_ATTEMPT_TIMEOUT_MS,
+                retry_options=genai_types.HttpRetryOptions(attempts=1),
+            ),
         )
-        config = genai_types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            response_mime_type="application/json",
-            temperature=temperature,
-        )
-        for idx, model_name in enumerate(candidate_models):
+        failed_api_models: set[str] = set()
+        last_diag = ""
+
+        for attempt_idx, (model_name, use_json_mime) in enumerate(attempt_plan):
+            if model_name in failed_api_models:
+                continue
+
+            config_kwargs: dict[str, Any] = {
+                "system_instruction": system_instruction,
+                "temperature": temperature,
+                "max_output_tokens": 2048,
+                "safety_settings": GEMINI_SAFETY_SETTINGS,
+            }
+            if use_json_mime:
+                config_kwargs["response_mime_type"] = "application/json"
+            config = genai_types.GenerateContentConfig(**config_kwargs)
+
             try:
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt_parts,
                     config=config,
                 )
-                return response.text or ""
             except genai_errors.APIError as exc:
-                is_retryable_status = exc.code in (404, 429, 503, 504)
-                has_next = idx < len(candidate_models) - 1
-                if is_retryable_status and has_next:
+                failed_api_models.add(model_name)
+                is_retryable_status = exc.code in (404, 429, 500, 502, 503, 504)
+                has_other_model = any(
+                    m != model_name and m not in failed_api_models
+                    for m, _ in attempt_plan[attempt_idx + 1 :]
+                )
+                if is_retryable_status and has_other_model:
                     logger.warning(
-                        "Model %s lỗi HTTP %s -> Tự động chuyển sang %s.",
+                        "Model %s lỗi HTTP %s -> Tự động chuyển sang phương án dự phòng.",
                         model_name,
                         exc.code,
-                        candidate_models[idx + 1],
                     )
                     continue
                 raise
-        return ""
+
+            raw_text, diag = _extract_gemini_text(response)
+            if diag:
+                last_diag = diag
+
+            if not raw_text:
+                logger.warning(
+                    "Model %s (json_mode=%s) trả về phản hồi rỗng (%s) -> Thử phương án dự phòng.",
+                    model_name,
+                    use_json_mime,
+                    diag or "empty",
+                )
+                continue
+
+            try:
+                return clean_and_parse_json(raw_text)
+            except (ValueError, json.JSONDecodeError) as parse_exc:
+                logger.warning(
+                    "Model %s (json_mode=%s) trả về JSON lỗi (%s) -> Thử phương án dự phòng.",
+                    model_name,
+                    use_json_mime,
+                    parse_exc,
+                )
+                last_diag = str(parse_exc)
+                continue
+
+        raise GeminiEmptyResponseError(last_diag or "Phản hồi từ AI rỗng.")
 
     try:
-        raw_text = await asyncio.wait_for(asyncio.to_thread(_invoke_sync), timeout=GEMINI_TIMEOUT_SEC)
-        return clean_and_parse_json(raw_text)
+        return await asyncio.wait_for(asyncio.to_thread(_invoke_sync), timeout=GEMINI_TIMEOUT_SEC)
     except asyncio.TimeoutError as exc:
         logger.warning("Gemini API timeout sau %.0fs.", GEMINI_TIMEOUT_SEC)
         raise HTTPException(
             status_code=504,
-            detail="Hệ thống AI đang phản hồi chậm quá 25 giây, vui lòng thử lại sau vài giây.",
+            detail=f"Hệ thống AI đang phản hồi chậm quá {int(GEMINI_TIMEOUT_SEC)} giây, vui lòng thử lại sau vài giây.",
+        ) from exc
+    except GeminiEmptyResponseError as exc:
+        if raise_on_empty:
+            raise
+        logger.error("Tất cả model Gemini đều trả về phản hồi rỗng/không hợp lệ: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="Hệ thống AI đang bận, vui lòng thử lại sau vài giây.",
         ) from exc
     except genai_errors.APIError as exc:
         logger.warning("Gemini APIError (code=%s): %s", exc.code, exc.message)
@@ -805,16 +939,22 @@ async def analyze_scam(
         "5. Đối chiếu chặt chẽ với Kho Tri Thức bên dưới; nếu khớp thì điền chính xác tên thủ đoạn vào matched_scam và is_new_variant = false. "
         "Nếu là chiêu trò mới hoặc biến thể chưa có trong Kho Tri Thức (kể cả lô đề, cờ bạc, dẫn dụ nhóm kín) thì BẮT BUỘC chấm risk_score >= 55, matched_scam = null và is_new_variant = true.\n"
         "6. red_flags phải gồm ĐÚNG 3 câu tiếng Việt đời thường, ngắn gọn (mỗi câu tối đa khoảng 20 chữ), chỉ thẳng chi tiết bất thường trong bằng chứng.\n"
-        "7. Bóc tách đầy đủ chữ trên ảnh kết hợp văn bản người dùng vào extracted_text, và điền các thực thể tìm thấy vào extracted_entities.\n"
-        "8. KIỂM TRA CHẤT LƯỢNG ẢNH (RẤT QUAN TRỌNG): Nếu ảnh bị mờ nhòe, vỡ nét, chói sáng hoặc bị che khuất khiến KHÔNG THỂ đọc được nội dung chữ quan trọng (và văn bản người dùng nhập không chứa đủ bằng chứng cụ thể — chỉ là câu hỏi chung như 'xem giúp ảnh này'), TUYỆT ĐỐI KHÔNG đoán mò hay chấm An toàn (Xanh). Hãy đặt image_too_blurry = true và viết câu yêu cầu người dùng gửi lại ảnh rõ nét hơn bằng tiếng Việt trong image_quality_note."
+        "7. Tóm tắt và bóc tách các đoạn chữ quan trọng nhất đọc được trên ảnh kết hợp văn bản người dùng vào extracted_text (giới hạn ngắn gọn tối đa khoảng 600 ký tự, KHÔNG lặp từ), và điền các thực thể tìm thấy vào extracted_entities.\n"
+        "8. KIỂM TRA CHẤT LƯỢNG ẢNH (RẤT QUAN TRỌNG): Nếu ảnh bị mờ nhòe, vỡ nét, độ phân giải quá thấp, chói sáng, bị che khuất, HOẶC ảnh ghép nhiều ảnh chụp màn hình quá nhỏ khiến chữ không thể đọc rõ từng từ được (và văn bản người dùng nhập không chứa đủ bằng chứng cụ thể — chỉ là câu hỏi chung hoặc rỗng), TUYỆT ĐỐI KHÔNG đoán mò hay chấm An toàn (Xanh). Hãy đặt image_too_blurry = true và viết câu yêu cầu người dùng gửi lại ảnh rõ nét hơn hoặc cắt gửi từng ảnh chụp màn hình riêng lẻ bằng tiếng Việt trong image_quality_note."
     )
 
-    blur_hint = (
-        f"\n- Cảnh báo kỹ thuật OpenCV: Ảnh có độ nét rất thấp (blur_score={quality_info.get('blur_score')}). "
-        "Nếu không đọc được chữ trên ảnh và văn bản người dùng không phải bằng chứng cụ thể, bắt buộc đặt image_too_blurry = true."
-        if quality_info.get("is_too_blurry")
-        else ""
-    )
+    hint_lines: list[str] = []
+    if quality_info.get("is_too_blurry"):
+        hint_lines.append(
+            f"\n- Cảnh báo kỹ thuật OpenCV: Ảnh có độ nét rất thấp (blur_score={quality_info.get('blur_score')}). "
+            "Nếu không đọc được chữ trên ảnh và văn bản người dùng không phải bằng chứng cụ thể, bắt buộc đặt image_too_blurry = true."
+        )
+    if quality_info.get("is_wide_collage"):
+        hint_lines.append(
+            "\n- Lưu ý bố cục ảnh: Đây là ảnh ghép rộng nhiều khung nhỏ. Nếu phần chữ bên trong các khung bị nhỏ/mờ khiến không thể đọc rõ từng chữ "
+            "(và văn bản người dùng nhập không chứa đủ bằng chứng cụ thể), bắt buộc đặt image_too_blurry = true và khuyên người dùng cắt gửi từng ảnh chụp màn hình riêng lẻ rõ nét hơn."
+        )
+    blur_hint = "".join(hint_lines)
 
     prompt_text = (
         f"=== KHO TRI THỨC HIỆN CÓ ({len(knowledge_items)} thủ đoạn) ===\n"
@@ -852,7 +992,50 @@ async def analyze_scam(
     if processed_jpeg is not None:
         prompt_parts.append(genai_types.Part.from_bytes(data=processed_jpeg, mime_type="image/jpeg"))
 
-    raw_ai = await call_gemini_json(prompt_parts, system_instruction=system_instruction, temperature=0.15)
+    try:
+        raw_ai = await call_gemini_json(
+            prompt_parts,
+            system_instruction=system_instruction,
+            temperature=0.15,
+            raise_on_empty=True,
+        )
+    except GeminiEmptyResponseError as exc:
+        logger.warning("Tất cả model Gemini đều trả về phản hồi rỗng (%s).", exc)
+        if processed_jpeg is not None and qr_content is None and len(user_text) < 20:
+            unreadable_note = (
+                "AI không thể đọc rõ nội dung từ hình ảnh này (ảnh có thể bị mờ, vỡ nét hoặc ghép nhiều ảnh chụp màn hình quá nhỏ). "
+                "Vui lòng chụp rõ nét hơn, cắt gửi từng ảnh riêng lẻ hoặc dán trực tiếp nội dung tin nhắn để kiểm tra."
+            )
+            return JSONResponse(
+                content={
+                    "image_too_blurry": True,
+                    "image_quality_note": unreadable_note,
+                    "blur_score": quality_info.get("blur_score"),
+                    "risk_score": None,
+                    "risk_level": None,
+                    "matched_scam": None,
+                    "is_new_variant": False,
+                    "is_urgent_personal_case": False,
+                    "qr_content": None,
+                    "summary": unreadable_note,
+                    "red_flags": [],
+                    "escape_reply": "",
+                    "verification_steps": [],
+                    "extracted_text": user_text,
+                    "extracted_entities": {
+                        "scammer_account": None,
+                        "bank_name": None,
+                        "amount": None,
+                        "time": None,
+                        "phone_or_link": None,
+                    },
+                }
+            )
+        raise HTTPException(
+            status_code=502,
+            detail="Hệ thống AI tạm thời chưa đọc được nội dung này, vui lòng thử lại sau vài giây.",
+        ) from exc
+
     normalized = normalize_analysis_result(
         raw_ai,
         user_text=user_text,
