@@ -51,6 +51,8 @@ SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10MB
 MAX_IMAGE_SIDE = 1024
+MIN_IMAGE_DIM = 120
+BLUR_LAPLACIAN_THRESHOLD = 12.0
 GEMINI_TIMEOUT_SEC = 25.0
 GEMINI_TIMEOUT_MS = 25000
 
@@ -255,14 +257,53 @@ def decode_qr_from_pil(rgb_image: Image.Image) -> str | None:
     return None
 
 
+def assess_image_sharpness(rgb_image: Image.Image) -> dict[str, Any]:
+    """
+    Đánh giá độ nét của ảnh bằng độ phân giải tối thiểu và phương sai Laplacian (OpenCV).
+    Tránh báo nhầm ảnh nét nhưng chặn nhanh ảnh quá mờ nhòe / vỡ nét.
+    """
+    width, height = rgb_image.size
+    if min(width, height) < MIN_IMAGE_DIM:
+        return {
+            "is_too_blurry": True,
+            "blur_score": 0.0,
+            "note": (
+                "Độ phân giải ảnh quá thấp (ảnh quá nhỏ) nên AI không thể đọc rõ nội dung chi tiết. "
+                "Vui lòng gửi lại ảnh rõ nét hơn."
+            ),
+        }
+
+    try:
+        gray = cv2.cvtColor(np.array(rgb_image), cv2.COLOR_RGB2GRAY)
+        scale = min(1.0, float(MAX_IMAGE_SIDE) / float(max(width, height)))
+        if scale < 1.0:
+            gray = cv2.resize(gray, (max(1, int(width * scale)), max(1, int(height * scale))))
+        lap_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    except Exception as exc:
+        logger.warning("Không đo được độ nét ảnh (%s) -> bỏ qua kiểm tra OpenCV.", exc)
+        return {"is_too_blurry": False, "blur_score": None, "note": None}
+
+    if lap_var < BLUR_LAPLACIAN_THRESHOLD:
+        return {
+            "is_too_blurry": True,
+            "blur_score": round(lap_var, 2),
+            "note": (
+                "Hình ảnh tải lên quá mờ nhòe, không đủ độ nét để AI đọc chữ, số tài khoản hoặc chi tiết biên lai. "
+                "Vui lòng chụp/gửi lại ảnh rõ nét hơn."
+            ),
+        }
+
+    return {"is_too_blurry": False, "blur_score": round(lap_var, 2), "note": None}
+
+
 def validate_and_process_image(
     raw_bytes: bytes,
     filename: str | None = None,
     content_type: str | None = None,
-) -> tuple[bytes, str | None]:
+) -> tuple[bytes, str | None, dict[str, Any]]:
     """
     Kiểm tra định dạng & dung lượng ảnh (<= 10MB, JPG/PNG/WEBP),
-    quét QR trước khi nén, rồi thu nhỏ cạnh dài nhất <= 1024px và nén JPEG.
+    đo độ nét + quét QR trước khi nén, rồi thu nhỏ cạnh dài nhất <= 1024px và nén JPEG.
     """
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Tệp hình ảnh bị rỗng. Vui lòng chọn lại ảnh hợp lệ.")
@@ -314,7 +355,8 @@ def validate_and_process_image(
     else:
         rgb_img = img.convert("RGB")
 
-    # Quét mã QR trên ảnh gốc độ nét cao trước khi nén/thu nhỏ
+    # Đo độ nét và quét mã QR trên ảnh gốc trước khi nén/thu nhỏ
+    quality_info = assess_image_sharpness(rgb_img)
     qr_content = decode_qr_from_pil(rgb_img)
 
     # Thu nhỏ ảnh cạnh dài nhất tối đa 1024px để tối ưu tốc độ phản hồi 2–4 giây
@@ -323,7 +365,7 @@ def validate_and_process_image(
 
     output_buffer = io.BytesIO()
     rgb_img.save(output_buffer, format="JPEG", quality=85, optimize=True)
-    return output_buffer.getvalue(), qr_content
+    return output_buffer.getvalue(), qr_content, quality_info
 
 
 # ==============================================================================
@@ -470,6 +512,9 @@ def normalize_analysis_result(
     raw: dict[str, Any],
     user_text: str,
     qr_from_opencv: str | None,
+    has_image: bool = False,
+    local_quality_note: str | None = None,
+    blur_score: float | None = None,
 ) -> dict[str, Any]:
     """Chuẩn hóa kết quả trả về từ Gemini để khớp tuyệt đối schema ở Frontend."""
     try:
@@ -506,6 +551,40 @@ def normalize_analysis_result(
     ai_qr = raw.get("qr_content")
     ai_qr_str = ai_qr.strip() if isinstance(ai_qr, str) and ai_qr.strip() else None
     final_qr = qr_from_opencv or ai_qr_str
+
+    raw_quality_note = raw.get("image_quality_note")
+    raw_note_str = raw_quality_note.strip() if isinstance(raw_quality_note, str) and raw_quality_note.strip() else None
+    image_too_blurry = bool(raw.get("image_too_blurry", False)) and has_image and (final_qr is None)
+    final_quality_note = raw_note_str or local_quality_note
+    if image_too_blurry and not final_quality_note:
+        final_quality_note = (
+            "Hình ảnh tải lên quá mờ hoặc bị che khuất nên AI không thể đọc rõ nội dung để kết luận chính xác. "
+            "Vui lòng gửi lại ảnh rõ nét hơn hoặc dán nội dung tin nhắn vào ô văn bản."
+        )
+    if image_too_blurry:
+        return {
+            "image_too_blurry": True,
+            "image_quality_note": final_quality_note,
+            "blur_score": blur_score,
+            "risk_score": None,
+            "risk_level": None,
+            "matched_scam": None,
+            "is_new_variant": False,
+            "is_urgent_personal_case": False,
+            "qr_content": None,
+            "summary": final_quality_note,
+            "red_flags": [],
+            "escape_reply": "",
+            "verification_steps": [],
+            "extracted_text": user_text.strip(),
+            "extracted_entities": {
+                "scammer_account": None,
+                "bank_name": None,
+                "amount": None,
+                "time": None,
+                "phone_or_link": None,
+            },
+        }
 
     raw_flags = raw.get("red_flags")
     red_flags: list[str] = []
@@ -566,6 +645,9 @@ def normalize_analysis_result(
         summary = "Hệ thống đã hoàn tất phân tích nội dung và các dấu hiệu rủi ro."
 
     return {
+        "image_too_blurry": False,
+        "image_quality_note": final_quality_note if has_image else None,
+        "blur_score": blur_score,
         "risk_score": score,
         "risk_level": level,
         "matched_scam": matched_scam,
@@ -666,11 +748,40 @@ async def analyze_scam(
 
     processed_jpeg: bytes | None = None
     qr_content: str | None = None
+    quality_info: dict[str, Any] = {"is_too_blurry": False, "blur_score": None, "note": None}
     if raw_image_bytes is not None:
-        processed_jpeg, qr_content = validate_and_process_image(
+        processed_jpeg, qr_content, quality_info = validate_and_process_image(
             raw_image_bytes,
             filename=image_filename,
             content_type=image_content_type,
+        )
+
+    # Lớp 1 (OpenCV): Chặn nhanh ảnh quá mờ khi không có mã QR và văn bản nhập không đủ bằng chứng (< 20 ký tự)
+    if quality_info.get("is_too_blurry") and qr_content is None and len(user_text) < 20:
+        return JSONResponse(
+            content={
+                "image_too_blurry": True,
+                "image_quality_note": quality_info.get("note"),
+                "blur_score": quality_info.get("blur_score"),
+                "risk_score": None,
+                "risk_level": None,
+                "matched_scam": None,
+                "is_new_variant": False,
+                "is_urgent_personal_case": False,
+                "qr_content": None,
+                "summary": quality_info.get("note"),
+                "red_flags": [],
+                "escape_reply": "",
+                "verification_steps": [],
+                "extracted_text": user_text,
+                "extracted_entities": {
+                    "scammer_account": None,
+                    "bank_name": None,
+                    "amount": None,
+                    "time": None,
+                    "phone_or_link": None,
+                },
+            }
         )
 
     knowledge_items, _ = fetch_knowledge_items()
@@ -694,7 +805,15 @@ async def analyze_scam(
         "5. Đối chiếu chặt chẽ với Kho Tri Thức bên dưới; nếu khớp thì điền chính xác tên thủ đoạn vào matched_scam và is_new_variant = false. "
         "Nếu là chiêu trò mới hoặc biến thể chưa có trong Kho Tri Thức (kể cả lô đề, cờ bạc, dẫn dụ nhóm kín) thì BẮT BUỘC chấm risk_score >= 55, matched_scam = null và is_new_variant = true.\n"
         "6. red_flags phải gồm ĐÚNG 3 câu tiếng Việt đời thường, ngắn gọn (mỗi câu tối đa khoảng 20 chữ), chỉ thẳng chi tiết bất thường trong bằng chứng.\n"
-        "7. Bóc tách đầy đủ chữ trên ảnh kết hợp văn bản người dùng vào extracted_text, và điền các thực thể tìm thấy vào extracted_entities."
+        "7. Bóc tách đầy đủ chữ trên ảnh kết hợp văn bản người dùng vào extracted_text, và điền các thực thể tìm thấy vào extracted_entities.\n"
+        "8. KIỂM TRA CHẤT LƯỢNG ẢNH (RẤT QUAN TRỌNG): Nếu ảnh bị mờ nhòe, vỡ nét, chói sáng hoặc bị che khuất khiến KHÔNG THỂ đọc được nội dung chữ quan trọng (và văn bản người dùng nhập không chứa đủ bằng chứng cụ thể — chỉ là câu hỏi chung như 'xem giúp ảnh này'), TUYỆT ĐỐI KHÔNG đoán mò hay chấm An toàn (Xanh). Hãy đặt image_too_blurry = true và viết câu yêu cầu người dùng gửi lại ảnh rõ nét hơn bằng tiếng Việt trong image_quality_note."
+    )
+
+    blur_hint = (
+        f"\n- Cảnh báo kỹ thuật OpenCV: Ảnh có độ nét rất thấp (blur_score={quality_info.get('blur_score')}). "
+        "Nếu không đọc được chữ trên ảnh và văn bản người dùng không phải bằng chứng cụ thể, bắt buộc đặt image_too_blurry = true."
+        if quality_info.get("is_too_blurry")
+        else ""
     )
 
     prompt_text = (
@@ -702,9 +821,12 @@ async def analyze_scam(
         f"{knowledge_context}\n\n"
         "=== BẰNG CHỨNG NGƯỜI DÙNG GỬI LÊN ===\n"
         f"- Văn bản người dùng nhập: {user_text if user_text else '(Không có — người dùng chỉ gửi ảnh)'}\n"
-        f"- Nội dung mã QR giải mã được từ OpenCV: {qr_content if qr_content else '(Không phát hiện mã QR hoặc chưa giải mã được bằng OpenCV)'}\n\n"
+        f"- Nội dung mã QR giải mã được từ OpenCV: {qr_content if qr_content else '(Không phát hiện mã QR hoặc chưa giải mã được bằng OpenCV)'}"
+        f"{blur_hint}\n\n"
         "Hãy phân tích cả văn bản, hình ảnh đính kèm (nếu có) và nội dung mã QR, rồi trả về JSON đúng cấu trúc sau:\n"
         "{\n"
+        '  "image_too_blurry": false,\n'
+        '  "image_quality_note": "Lý do ảnh mờ yêu cầu gửi lại bằng tiếng Việt hoặc null",\n'
         '  "risk_score": 0,\n'
         '  "risk_level": "Xanh | Vàng | Đỏ",\n'
         '  "matched_scam": "Tên thủ đoạn trùng khớp trong Kho Tri Thức hoặc null",\n'
@@ -731,7 +853,14 @@ async def analyze_scam(
         prompt_parts.append(genai_types.Part.from_bytes(data=processed_jpeg, mime_type="image/jpeg"))
 
     raw_ai = await call_gemini_json(prompt_parts, system_instruction=system_instruction, temperature=0.15)
-    normalized = normalize_analysis_result(raw_ai, user_text=user_text, qr_from_opencv=qr_content)
+    normalized = normalize_analysis_result(
+        raw_ai,
+        user_text=user_text,
+        qr_from_opencv=qr_content,
+        has_image=(processed_jpeg is not None),
+        local_quality_note=quality_info.get("note"),
+        blur_score=quality_info.get("blur_score"),
+    )
     return JSONResponse(content=normalized)
 
 

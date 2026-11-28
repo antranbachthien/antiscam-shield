@@ -410,6 +410,54 @@
       </div>
 
       <!-- ================================================================== -->
+      <!-- KHUNG CẢNH BÁO ẢNH QUÁ MỜ — YÊU CẦU GỬI LẠI ẢNH RÕ NÉT HƠN       -->
+      <!-- ================================================================== -->
+      <div id="blurryImageSection" class="hidden animate-fade-up rounded-2xl border-2 border-amber-400 bg-amber-50 shadow-sm p-5 sm:p-7 space-y-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <i data-lucide="image-off" class="w-6 h-6"></i>
+          </div>
+          <div class="space-y-1">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-200 text-amber-950">
+              Không đủ độ nét để kết luận an toàn
+            </span>
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">
+              Hình ảnh quá mờ — Vui lòng gửi lại ảnh rõ nét hơn
+            </h3>
+            <p id="blurryImageNote" class="text-sm sm:text-base text-amber-950 font-medium leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-white/90 border border-amber-200 p-4 space-y-2 text-sm text-slate-700">
+          <p class="font-extrabold text-slate-900">Mẹo để AI đọc chính xác 100%:</p>
+          <ul class="space-y-1.5">
+            <li class="flex items-start gap-2"><span class="text-amber-600 font-bold">1.</span><span>Chụp màn hình trực tiếp trên điện thoại thay vì lấy máy khác chụp lại qua màn hình.</span></li>
+            <li class="flex items-start gap-2"><span class="text-amber-600 font-bold">2.</span><span>Nếu chụp hóa đơn/giấy tờ, giữ chắc tay, đủ ánh sáng và tránh chói lóa chữ hoặc mã QR.</span></li>
+            <li class="flex items-start gap-2"><span class="text-amber-600 font-bold">3.</span><span>Hoặc sao chép trực tiếp nội dung tin nhắn dán vào ô văn bản ở trên.</span></li>
+          </ul>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onclick="reuploadClearerImage()"
+            class="inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm sm:text-base shadow-xs transition cursor-pointer"
+          >
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Tải ảnh mới rõ hơn</span>
+          </button>
+          <button
+            type="button"
+            onclick="focusTextInsteadOfImage()"
+            class="inline-flex items-center justify-center gap-2 px-4 min-h-[46px] rounded-xl border border-amber-300 bg-white hover:bg-amber-100/60 text-amber-950 font-bold text-sm sm:text-base transition cursor-pointer"
+          >
+            <i data-lucide="type" class="w-4 h-4"></i>
+            <span>Dán văn bản thay thế</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================== -->
       <!-- KHỐI 2: BẢNG KẾT QUẢ CẢNH BÁO & GIẢI THÍCH (RISK CARD)              -->
       <!-- ================================================================== -->
       <div id="riskCardSection" class="hidden animate-fade-up bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-7 space-y-5">
@@ -520,6 +568,12 @@
           <div class="w-full h-2.5 bg-white/80 rounded-full overflow-hidden border border-slate-200/80">
             <div id="riskScoreBar" class="h-full rounded-full transition-all duration-700" style="width: 0%"></div>
           </div>
+        </div>
+
+        <!-- Ghi chú nhẹ khi ảnh hơi mờ nhưng vẫn có văn bản dài để phân tích -->
+        <div id="partialImageBlurNotice" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 text-sm text-amber-950 font-medium flex items-start gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
+          <span id="partialImageBlurText"></span>
         </div>
 
         <!-- KHỐI PHỤ: BÁO CÁO AI BỎ SÓT (CHỈ HIỆN KHI risk_score < 40, NGAY DƯỚI HỘP ĐIỂM) -->
@@ -1480,12 +1534,28 @@
       clearSelectedImage();
       document.getElementById('evidenceText').value = '';
       clearCountdown();
+      document.getElementById('blurryImageSection').classList.add('hidden');
+      document.getElementById('partialImageBlurNotice').classList.add('hidden');
       document.getElementById('riskCardSection').classList.add('hidden');
       document.getElementById('missedReportSection').classList.add('hidden');
       document.getElementById('actionPanelSection').classList.add('hidden');
       document.getElementById('learnBoxSection').classList.add('hidden');
       currentAnalysis = null;
       currentEvidenceText = '';
+    }
+
+    function reuploadClearerImage() {
+      clearSelectedImage();
+      document.getElementById('blurryImageSection').classList.add('hidden');
+      document.getElementById('inputBoxSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => document.getElementById('imageInput')?.click(), 220);
+    }
+
+    function focusTextInsteadOfImage() {
+      clearSelectedImage();
+      document.getElementById('blurryImageSection').classList.add('hidden');
+      document.getElementById('inputBoxSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => document.getElementById('evidenceText')?.focus(), 220);
     }
 
     function checkAnotherSituation() {
@@ -1640,8 +1710,41 @@
     }
 
     function renderAnalysisResult(data) {
-      const score = Math.max(0, Math.min(100, Number(data.risk_score ?? 0)));
+      const blurrySection = document.getElementById('blurryImageSection');
       const riskCard = document.getElementById('riskCardSection');
+      const actionPanel = document.getElementById('actionPanelSection');
+      const learnBox = document.getElementById('learnBoxSection');
+      const missedSection = document.getElementById('missedReportSection');
+      const partialBlurBox = document.getElementById('partialImageBlurNotice');
+
+      if (data.image_too_blurry) {
+        clearCountdown();
+        document.getElementById('coolingOffBanner').classList.add('hidden');
+        riskCard.classList.add('hidden');
+        actionPanel.classList.add('hidden');
+        learnBox.classList.add('hidden');
+        missedSection.classList.add('hidden');
+        partialBlurBox.classList.add('hidden');
+
+        document.getElementById('blurryImageNote').textContent =
+          data.image_quality_note ||
+          'Hình ảnh tải lên quá mờ nhòe nên AI không thể đọc rõ nội dung. Vui lòng gửi lại ảnh rõ nét hơn.';
+        blurrySection.classList.remove('hidden');
+        lucide.createIcons();
+        blurrySection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast('Ảnh quá mờ — Vui lòng gửi lại ảnh rõ nét hơn!', 'error');
+        return;
+      }
+
+      blurrySection.classList.add('hidden');
+      if (data.image_quality_note) {
+        document.getElementById('partialImageBlurText').textContent = data.image_quality_note;
+        partialBlurBox.classList.remove('hidden');
+      } else {
+        partialBlurBox.classList.add('hidden');
+      }
+
+      const score = Math.max(0, Math.min(100, Number(data.risk_score ?? 0)));
       const scoreHeaderBox = document.getElementById('scoreHeaderBox');
       const riskLevelBadge = document.getElementById('riskLevelBadge');
       const riskScoreBar = document.getElementById('riskScoreBar');
@@ -1750,9 +1853,6 @@
 
       riskCard.classList.remove('hidden');
 
-      const actionPanel = document.getElementById('actionPanelSection');
-      const learnBox = document.getElementById('learnBoxSection');
-      const missedSection = document.getElementById('missedReportSection');
       if (score >= 40) {
         document.getElementById('escapeReplyBox').textContent = data.escape_reply || '';
         const steps = Array.isArray(data.verification_steps) ? data.verification_steps : [];
