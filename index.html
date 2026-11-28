@@ -215,7 +215,7 @@
             <i data-lucide="zap" class="w-4 h-4 text-momo-600 shrink-0"></i>
             <span>Dùng thử nhanh (1 chạm nạp sẵn bằng chứng mẫu):</span>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
             <button
               type="button"
               data-demo-key="demo_chat"
@@ -573,6 +573,107 @@
             <i data-lucide="arrow-up-circle" class="w-4 h-4"></i>
             <span>Kiểm tra tình huống khác</span>
           </button>
+        </div>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- KHỐI PHỤ: BÁO CÁO AI BỎ SÓT (CHỈ HIỆN KHI risk_score < 40)        -->
+      <!-- ================================================================== -->
+      <div id="missedReportSection" class="hidden animate-fade-up bg-white rounded-2xl border border-amber-300 shadow-sm p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+              <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+              Phản hồi huấn luyện (False Negative)
+            </span>
+            <p class="text-sm sm:text-base font-bold text-slate-900">
+              AI đánh giá ít rủi ro, nhưng bạn nghi ngờ đây là thủ đoạn lừa đảo tinh vi bị bỏ sót?
+            </p>
+          </div>
+          <button
+            id="toggleMissedFormBtn"
+            type="button"
+            onclick="toggleMissedReportForm()"
+            class="shrink-0 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border-2 border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-900 font-extrabold text-sm transition cursor-pointer"
+          >
+            <i data-lucide="flag" class="w-4 h-4"></i>
+            <span>Báo cáo AI bỏ sót</span>
+          </button>
+        </div>
+
+        <div id="missedReportFormBox" class="hidden space-y-3 pt-2 border-t border-amber-100">
+          <div>
+            <label for="missedReasonInput" class="block text-sm font-bold text-slate-800 mb-1.5">
+              Mô tả ngắn lý do đây là lừa đảo (tối thiểu 10 ký tự — hệ thống vẫn tự động ẩn danh PII):
+            </label>
+            <textarea
+              id="missedReasonInput"
+              rows="3"
+              placeholder="Ví dụ: Số tài khoản này mạo danh shop cũ và ép chuyển tiền cọc trước qua link lạ..."
+              class="w-full p-3 text-sm sm:text-base rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+            ></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onclick="toggleMissedReportForm(false)"
+              class="px-4 min-h-[42px] rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-sm font-bold transition cursor-pointer"
+            >
+              Đóng
+            </button>
+            <button
+              id="missedSubmitBtn"
+              type="button"
+              onclick="submitMissedScamReport()"
+              class="px-5 min-h-[44px] rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-extrabold flex items-center gap-2 transition cursor-pointer disabled:bg-emerald-600 disabled:hover:bg-emerald-600 disabled:cursor-not-allowed"
+            >
+              <i data-lucide="send" class="w-4 h-4 shrink-0"></i>
+              <span id="missedSubmitBtnText">Gửi báo cáo để AI học ngay</span>
+            </button>
+          </div>
+
+          <div id="missedLoadingBox" class="hidden flex items-center gap-2.5 text-sm font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <div class="w-4 h-4 border-2 border-amber-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+            <span>Đang ẩn danh PII &amp; nạp thủ đoạn bị bỏ sót vào Kho Tri Thức...</span>
+          </div>
+
+          <div id="missedErrorBox" class="hidden rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700 font-medium"></div>
+
+          <div id="missedSuccessBox" class="hidden space-y-4 pt-1">
+            <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 text-emerald-900 font-bold text-sm sm:text-base">
+                <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0"></i>
+                <span>Đã ghi nhận báo cáo bỏ sót và cập nhật Kho Tri Thức!</span>
+              </div>
+              <button
+                type="button"
+                onclick="switchTab('knowledge')"
+                class="self-start sm:self-auto inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+              >
+                <span>Xem ngay trong Kho Tri Thức</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+                <p class="text-xs font-extrabold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+                  <i data-lucide="eye-off" class="w-4 h-4 text-momo-600"></i>
+                  <span>Khung xem trước đã ẩn danh (Privacy Preview)</span>
+                </p>
+                <div id="missedPrivacyPreviewContent" class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words bg-white p-3.5 rounded-lg border border-slate-200"></div>
+              </div>
+
+              <div class="rounded-xl bg-white border border-pink-200 p-4 space-y-2">
+                <p class="text-xs font-extrabold uppercase tracking-wide text-momo-600 flex items-center gap-1.5">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                  <span>Thẻ thủ đoạn AI vừa học từ báo cáo</span>
+                </p>
+                <div id="missedLearnedCardPreview" class="space-y-2 text-sm text-slate-700"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1293,6 +1394,7 @@
       document.getElementById('evidenceText').value = '';
       clearCountdown();
       document.getElementById('riskCardSection').classList.add('hidden');
+      document.getElementById('missedReportSection').classList.add('hidden');
       document.getElementById('actionPanelSection').classList.add('hidden');
       document.getElementById('learnBoxSection').classList.add('hidden');
       currentAnalysis = null;
@@ -1563,6 +1665,7 @@
 
       const actionPanel = document.getElementById('actionPanelSection');
       const learnBox = document.getElementById('learnBoxSection');
+      const missedSection = document.getElementById('missedReportSection');
       if (score >= 40) {
         document.getElementById('escapeReplyBox').textContent = data.escape_reply || '';
         const steps = Array.isArray(data.verification_steps) ? data.verification_steps : [];
@@ -1579,9 +1682,12 @@
 
         resetLearnBoxState();
         learnBox.classList.remove('hidden');
+        missedSection.classList.add('hidden');
       } else {
         actionPanel.classList.add('hidden');
         learnBox.classList.add('hidden');
+        resetMissedReportState();
+        missedSection.classList.remove('hidden');
       }
 
       lucide.createIcons();
@@ -1792,14 +1898,45 @@
       );
     }
 
-    async function contributeScamCase() {
-      if (!currentAnalysis || hasContributedCurrentCase) return;
+    function resetMissedReportState() {
+      hasContributedCurrentCase = false;
+      const formBox = document.getElementById('missedReportFormBox');
+      const reasonInput = document.getElementById('missedReasonInput');
+      const submitBtn = document.getElementById('missedSubmitBtn');
+      const submitText = document.getElementById('missedSubmitBtnText');
+      if (formBox) formBox.classList.add('hidden');
+      if (reasonInput) reasonInput.value = '';
+      if (submitBtn) submitBtn.disabled = false;
+      if (submitText) submitText.textContent = 'Gửi báo cáo để AI học ngay';
+      document.getElementById('missedLoadingBox')?.classList.add('hidden');
+      document.getElementById('missedErrorBox')?.classList.add('hidden');
+      document.getElementById('missedSuccessBox')?.classList.add('hidden');
+    }
 
-      const btn = document.getElementById('learnSubmitBtn');
-      const btnText = document.getElementById('learnSubmitBtnText');
-      const loadingBox = document.getElementById('learnLoadingBox');
-      const errorBox = document.getElementById('learnErrorBox');
-      const successBox = document.getElementById('learnSuccessBox');
+    function toggleMissedReportForm(forceOpen) {
+      const formBox = document.getElementById('missedReportFormBox');
+      if (!formBox) return;
+      const shouldShow = typeof forceOpen === 'boolean' ? forceOpen : formBox.classList.contains('hidden');
+      formBox.classList.toggle('hidden', !shouldShow);
+      if (shouldShow) {
+        setTimeout(() => document.getElementById('missedReasonInput')?.focus(), 100);
+      }
+      lucide.createIcons();
+    }
+
+    async function submitLearnRequest({
+      isMissedReport,
+      userReason,
+      btn,
+      btnText,
+      doneLabel,
+      loadingBox,
+      errorBox,
+      successBox,
+      previewEl,
+      cardEl
+    }) {
+      if (!currentAnalysis || hasContributedCurrentCase) return;
 
       btn.disabled = true;
       errorBox.classList.add('hidden');
@@ -1813,7 +1950,9 @@
             evidence_text: currentEvidenceText || '',
             extracted_text: currentAnalysis.extracted_text || '',
             extracted_entities: currentAnalysis.extracted_entities || null,
-            analysis_result: currentAnalysis
+            analysis_result: currentAnalysis,
+            is_missed_report: Boolean(isMissedReport),
+            user_reason: userReason || ''
           })
         });
 
@@ -1833,15 +1972,15 @@
 
         hasContributedCurrentCase = true;
         btn.disabled = true;
-        btnText.textContent = 'Đã đóng góp vào Kho Tri Thức ✓';
+        btnText.textContent = doneLabel;
 
-        document.getElementById('privacyPreviewContent').innerHTML = formatPrivacyPreviewHtml(data.redacted_preview);
+        previewEl.innerHTML = formatPrivacyPreviewHtml(data.redacted_preview);
 
         const learned = data.scam_case || {};
         const flagsHtml = (Array.isArray(learned.red_flags) ? learned.red_flags : [])
           .map((f) => `<li class="flex items-start gap-1.5"><span class="text-red-500 font-bold">•</span><span>${escapeHtml(f)}</span></li>`)
           .join('');
-        document.getElementById('learnedCardPreview').innerHTML = `
+        cardEl.innerHTML = `
           <div class="flex flex-wrap gap-2">
             <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(learned.category || 'Khác')}</span>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-pink-100 text-momo-600">Mới học</span>
@@ -1875,6 +2014,46 @@
         loadingBox.classList.add('hidden');
         lucide.createIcons();
       }
+    }
+
+    async function contributeScamCase() {
+      await submitLearnRequest({
+        isMissedReport: false,
+        userReason: '',
+        btn: document.getElementById('learnSubmitBtn'),
+        btnText: document.getElementById('learnSubmitBtnText'),
+        doneLabel: 'Đã đóng góp vào Kho Tri Thức ✓',
+        loadingBox: document.getElementById('learnLoadingBox'),
+        errorBox: document.getElementById('learnErrorBox'),
+        successBox: document.getElementById('learnSuccessBox'),
+        previewEl: document.getElementById('privacyPreviewContent'),
+        cardEl: document.getElementById('learnedCardPreview')
+      });
+    }
+
+    async function submitMissedScamReport() {
+      const reasonEl = document.getElementById('missedReasonInput');
+      const errorBox = document.getElementById('missedErrorBox');
+      const reason = (reasonEl?.value || '').trim();
+      if (reason.length < 10) {
+        errorBox.textContent = 'Vui lòng mô tả ngắn lý do đây là lừa đảo (tối thiểu 10 ký tự) để AI học đúng bản chất thủ đoạn.';
+        errorBox.classList.remove('hidden');
+        reasonEl?.focus();
+        return;
+      }
+
+      await submitLearnRequest({
+        isMissedReport: true,
+        userReason: reason,
+        btn: document.getElementById('missedSubmitBtn'),
+        btnText: document.getElementById('missedSubmitBtnText'),
+        doneLabel: 'Đã báo cáo & cập nhật Kho Tri Thức ✓',
+        loadingBox: document.getElementById('missedLoadingBox'),
+        errorBox: errorBox,
+        successBox: document.getElementById('missedSuccessBox'),
+        previewEl: document.getElementById('missedPrivacyPreviewContent'),
+        cardEl: document.getElementById('missedLearnedCardPreview')
+      });
     }
 
     // ------------------------------------------------------------------------

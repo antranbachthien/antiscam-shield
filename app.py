@@ -118,6 +118,8 @@ class LearnRequest(BaseModel):
     extracted_text: str = Field(default="")
     extracted_entities: dict[str, Any] | None = Field(default=None)
     analysis_result: dict[str, Any] = Field(default_factory=dict)
+    is_missed_report: bool = Field(default=False)
+    user_reason: str = Field(default="")
 
 
 # ==============================================================================
@@ -797,10 +799,17 @@ async def learn_new_scam(payload: LearnRequest) -> JSONResponse:
     except (TypeError, ValueError):
         risk_score = 0
 
-    if risk_score < 40:
+    user_reason = payload.user_reason.strip()
+    if payload.is_missed_report:
+        if len(user_reason) < 10:
+            raise HTTPException(
+                status_code=400,
+                detail="Vui lòng mô tả ngắn lý do đây là lừa đảo (tối thiểu 10 ký tự) để AI học đúng bản chất thủ đoạn.",
+            )
+    elif risk_score < 40:
         raise HTTPException(
             status_code=400,
-            detail="Chỉ hỗ trợ đóng góp các tình huống có dấu hiệu nghi ngờ hoặc rủi ro cao (từ 40 điểm trở lên).",
+            detail="Chỉ hỗ trợ đóng góp các tình huống có dấu hiệu nghi ngờ hoặc rủi ro cao (từ 40 điểm trở lên). Nếu bạn chắc chắn AI bỏ sót, hãy dùng mục Báo cáo AI bỏ sót và nhập lý do.",
         )
 
     evidence_parts = [
@@ -814,6 +823,13 @@ async def learn_new_scam(payload: LearnRequest) -> JSONResponse:
     if not raw_evidence:
         raise HTTPException(status_code=400, detail="Không có nội dung bằng chứng để AI học hỏi.")
 
+    missed_context = (
+        f"\n\nLÝ DO NGƯỜI DÙNG BÁO CÁO AI ĐÃ BỎ SÓT LỪA ĐẢO:\n{user_reason}\n"
+        "(Hãy đặc biệt chú ý dấu hiệu tinh vi mà người dùng vừa chỉ ra để rút trích quy luật chính xác cho những lần quét sau.)"
+        if payload.is_missed_report
+        else ""
+    )
+
     system_instruction = (
         "Bạn là hệ thống bảo vệ quyền riêng tư và khái quát hóa tri thức chống lừa đảo. "
         "Hãy thực hiện 2 nhiệm vụ:\n"
@@ -825,7 +841,7 @@ async def learn_new_scam(payload: LearnRequest) -> JSONResponse:
     )
 
     prompt_text = (
-        f"Bằng chứng gốc:\n{raw_evidence}\n\n"
+        f"Bằng chứng gốc:\n{raw_evidence}{missed_context}\n\n"
         f"Thực thể liên quan: {json.dumps(payload.extracted_entities or {}, ensure_ascii=False)}\n"
         f"Kết quả phân tích trước đó: {json.dumps(payload.analysis_result, ensure_ascii=False)}\n\n"
         "Trả về JSON theo đúng cấu trúc sau:\n"

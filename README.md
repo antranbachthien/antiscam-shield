@@ -2,6 +2,9 @@
 
 > **Dự án dự thi MoMo Tech Contest 2026**
 > **Đội thi:** Lùm Xùm Bùm
+> **Link sản phẩm trực tuyến 24/7:** https://ai-antiscam-shield.onrender.com
+> **Kho mã nguồn GitHub:** https://github.com/hoangtugiabang/antiscam-shield
+> **Tài khoản dùng thử:** Không yêu cầu đăng nhập — truy cập trực tiếp và dùng ngay kèm 3 nút **1-Click Demo** ở đầu trang.
 > **Triết lý thiết kế:** *Human-Centered & AI-Powered* — Không làm giao diện Chatbot phức tạp; thiết kế dạng **Bảng Quét & Cấp Cứu 1 Chạm (Scanner & Action Dashboard)** để người đang hoảng loạn chỉ mất 3 giây tìm đúng nút xử lý.
 
 ---
@@ -20,6 +23,7 @@ Các nạn nhân của lừa đảo trực tuyến tại Việt Nam thường r�
    - **Nếu đã lỡ chuyển tiền / lộ OTP / bấm link:** Cung cấp **Checklist tương tác 5 bước** bảo vệ tài khoản và **tự động bóc tách dữ liệu từ bằng chứng** để soạn ngay **Đơn trình báo Công an** hoặc **Yêu cầu tra soát Ngân hàng** chuẩn hành chính Việt Nam (sao chép hoặc tải file `.txt`).
 3. **Lõi 3 — Vòng lặp AI Tự tiến hóa & Bảo vệ riêng tư (`POST /api/learn`):**
    - Tự động ẩn danh toàn bộ thông tin cá nhân nhạy cảm (PII Redaction: `[ĐÃ ẨN TÊN]`, `[ĐÃ ẨN SĐT]`, `[ĐÃ ẨN STK]`, `[ĐÃ ẨN CCCD]`), rút trích bản chất thủ đoạn mới và lưu vào Kho Tri Thức Cloud (`Supabase`) để bảo vệ người dùng tiếp theo ngay lập tức.
+   - Tích hợp **Báo cáo AI bỏ sót (False Negative Feedback):** Khi kết quả ở mức Xanh (`< 40`) nhưng người dùng phát hiện đây là chiêu trò tinh vi mới, cho phép mô tả nhanh lý do để AI học ngay mà vẫn ẩn danh PII đầy đủ.
 
 ---
 
@@ -118,7 +122,13 @@ Nếu đội muốn dùng ảnh chụp màn hình tự thiết kế riêng, ch�
 
 ---
 
-## 7. Khai báo công nghệ, thư viện mã nguồn mở & công cụ AI
+## 7. Khai báo công nghệ, tài sản có sẵn, thư viện mã nguồn mở & công cụ AI
+
+### Tài sản có sẵn (Pre-existing Assets)
+- **Bộ dữ liệu 10 thủ đoạn lừa đảo nền tảng tại Việt Nam (`knowledge_base.json` & `schema.sql`):** Dữ liệu tổng hợp do đội biên soạn dựa trên các kịch bản lừa đảo trực tuyến phổ biến (giả danh Công an/VNeID, tuyển CTV, giả người thân cấp cứu, fake bill, mã QR độc hại, giả ngân hàng, giả shipper, đầu tư crypto, lừa đảo tình cảm, giả điện lực/thuế).
+- **3 ảnh minh họa 1-Click Demo (`demo_assets/demo_chat.png`, `demo_bill.png`, `demo_urgent.png`):** Tài sản đồ họa do đội tự tạo sinh bằng Python (`Pillow` + `OpenCV QRCodeEncoder`) phục vụ kiểm thử trực quan; không sử dụng ảnh chụp thật của cá nhân hay tài sản có bản quyền bên thứ ba.
+- **Bộ chữ & Biểu tượng giao diện:** Phông chữ `Be Vietnam Pro` (Google Fonts — giấy phép mở SIL Open Font License 1.1) và bộ biểu tượng `Lucide Icons` (giấy phép ISC).
+- **Cam kết bản quyền:** Dự án không sử dụng mã nguồn sao chép hay tài sản thương mại vi phạm bản quyền.
 
 ### Thư viện mã nguồn mở (Open-Source Libraries)
 | Thành phần | Mục đích sử dụng | Giấy phép |
@@ -134,6 +144,7 @@ Nếu đội muốn dùng ảnh chụp màn hình tự thiết kế riêng, ch�
 | **google-genai** | SDK chính thức kết nối Google Gemini API | Apache-2.0 |
 | **Tailwind CSS (CDN)** | Hệ thống CSS tiện ích xây dựng giao diện | MIT License |
 | **Lucide Icons (CDN)** | Bộ biểu tượng vector nhẹ cho giao diện | ISC License |
+| **Be Vietnam Pro (Google Fonts)** | Phông chữ tiếng Việt chuẩn Fintech | SIL OFL 1.1 |
 
 ### Công cụ & Mô hình AI đã sử dụng
 - **Google Gemini API (`gemini-3.5-flash-lite` & `gemini-3.1-flash-lite`):** Phân tích đa phương thức văn bản & hình ảnh, đối chiếu Kho Tri Thức, soạn thảo văn bản hành chính và ẩn danh PII rút trích thủ đoạn mới.
