@@ -528,7 +528,11 @@ def extract_candidate_entities(
             seen.add(key)
             results.append((etype, ehash, masked, norm_val))
 
-    combined_text = "\n".join(p for p in [text or "", qr_content or ""] if p)
+    combined_text = "\n".join(
+        p
+        for p in [text or "", qr_content or "", str(entities.get("transfer_note") or "")]
+        if p
+    )
 
     # 1. URL / Domain từ text, QR và trường phone_or_link
     url_sources = [combined_text, str(entities.get("phone_or_link") or "")]
@@ -543,6 +547,9 @@ def extract_candidate_entities(
     acc_entity = str(entities.get("scammer_account") or "")
     for token in re.split(r"[,;/|]", acc_entity):
         _add("account", token)
+        digits_only = re.sub(r"\D", "", token)
+        if re.match(r"^0[35789]\d{8}$", digits_only):
+            _add("phone", digits_only)
 
     for m in re.finditer(
         r"(?:stk|số\s*tài\s*khoản|tài\s*khoản|tk)\s*[:\-]?\s*([0-9][0-9\.\-\s]{6,18}[0-9])",
@@ -1521,6 +1528,7 @@ def normalize_analysis_result(
     if image_too_blurry:
         return {
             "image_too_blurry": True,
+            "is_transfer_screen": False,
             "image_quality_note": final_quality_note,
             "blur_score": blur_score,
             "risk_score": None,
@@ -1535,9 +1543,11 @@ def normalize_analysis_result(
             "verification_steps": [],
             "extracted_text": user_text.strip(),
             "extracted_entities": {
+                "recipient_name": None,
                 "scammer_account": None,
                 "bank_name": None,
                 "amount": None,
+                "transfer_note": None,
                 "time": None,
                 "phone_or_link": None,
             },
@@ -1579,9 +1589,11 @@ def normalize_analysis_result(
         return text_val
 
     normalized_entities = {
+        "recipient_name": _clean_entity(entities_dict.get("recipient_name")),
         "scammer_account": _clean_entity(entities_dict.get("scammer_account")),
         "bank_name": _clean_entity(entities_dict.get("bank_name")),
         "amount": _clean_entity(entities_dict.get("amount")),
+        "transfer_note": _clean_entity(entities_dict.get("transfer_note")),
         "time": _clean_entity(entities_dict.get("time")),
         "phone_or_link": _clean_entity(entities_dict.get("phone_or_link")),
     }
@@ -1603,6 +1615,7 @@ def normalize_analysis_result(
 
     return {
         "image_too_blurry": False,
+        "is_transfer_screen": bool(raw.get("is_transfer_screen", False)),
         "image_quality_note": final_quality_note if has_image else None,
         "blur_score": blur_score,
         "risk_score": score,
@@ -1730,6 +1743,7 @@ async def analyze_scam(
         return JSONResponse(
             content={
                 "image_too_blurry": True,
+                "is_transfer_screen": False,
                 "image_quality_note": quality_info.get("note"),
                 "blur_score": quality_info.get("blur_score"),
                 "risk_score": None,
@@ -1744,9 +1758,11 @@ async def analyze_scam(
                 "verification_steps": [],
                 "extracted_text": user_text,
                 "extracted_entities": {
+                    "recipient_name": None,
                     "scammer_account": None,
                     "bank_name": None,
                     "amount": None,
+                    "transfer_note": None,
                     "time": None,
                     "phone_or_link": None,
                 },
@@ -1802,7 +1818,9 @@ async def analyze_scam(
         "Nếu là chiêu trò mới hoặc biến thể chưa có trong Kho Tri Thức (kể cả lô đề, cờ bạc, dẫn dụ nhóm kín) thì BẮT BUỘC chấm risk_score >= 55, matched_scam = null và is_new_variant = true.\n"
         "6. red_flags phải gồm ĐÚNG 3 câu tiếng Việt đời thường, ngắn gọn (mỗi câu tối đa khoảng 20 chữ), chỉ thẳng chi tiết bất thường trong bằng chứng.\n"
         "7. Tóm tắt và bóc tách các đoạn chữ quan trọng nhất đọc được trên ảnh kết hợp văn bản người dùng vào extracted_text (giới hạn ngắn gọn tối đa khoảng 600 ký tự, KHÔNG lặp từ), và điền các thực thể tìm thấy vào extracted_entities.\n"
-        "8. KIỂM TRA CHẤT LƯỢNG ẢNH (RẤT QUAN TRỌNG): Nếu ảnh bị mờ nhòe, vỡ nét, độ phân giải quá thấp, chói sáng, bị che khuất, HOẶC ảnh ghép nhiều ảnh chụp màn hình quá nhỏ khiến chữ không thể đọc rõ từng từ được (và văn bản người dùng nhập không chứa đủ bằng chứng cụ thể — chỉ là câu hỏi chung hoặc rỗng), TUYỆT ĐỐI KHÔNG đoán mò hay chấm An toàn (Xanh). Hãy đặt image_too_blurry = true và viết câu yêu cầu người dùng gửi lại ảnh rõ nét hơn hoặc cắt gửi từng ảnh chụp màn hình riêng lẻ bằng tiếng Việt trong image_quality_note."
+        "8. KIỂM TRA CHẤT LƯỢNG ẢNH (RẤT QUAN TRỌNG): Nếu ảnh bị mờ nhòe, vỡ nét, độ phân giải quá thấp, chói sáng, bị che khuất, HOẶC ảnh ghép nhiều ảnh chụp màn hình quá nhỏ khiến chữ không thể đọc rõ từng từ được (và văn bản người dùng nhập không chứa đủ bằng chứng cụ thể — chỉ là câu hỏi chung hoặc rỗng), TUYỆT ĐỐI KHÔNG đoán mò hay chấm An toàn (Xanh). Hãy đặt image_too_blurry = true và viết câu yêu cầu người dùng gửi lại ảnh rõ nét hơn hoặc cắt gửi từng ảnh chụp màn hình riêng lẻ bằng tiếng Việt trong image_quality_note.\n"
+        "9. QUÉT MÀN HÌNH CHUYỂN TIỀN (MoMo & mọi ứng dụng Ngân hàng Việt Nam như Vietcombank, Techcombank, MB Bank, BIDV, Agribank, VPBank, ACB, TPBank, VietinBank, Sacombank, ZaloPay...): "
+        "Nếu hình ảnh là màn hình chuẩn bị chuyển tiền hoặc xác nhận giao dịch, BẮT BUỘC đặt is_transfer_screen = true và bóc tách ĐẦY ĐỦ các thông tin nhìn thấy trên màn hình vào extracted_entities: recipient_name (tên người nhận), bank_name (ngân hàng nhận hoặc 'Ví MoMo'), scammer_account (số tài khoản hoặc SĐT ví nhận tiền), amount (số tiền chuyển), và transfer_note (lời nhắn/nội dung chuyển khoản) — thực hiện KỂ CẢ KHI giao dịch là An toàn (Mức Xanh). Đọc thật chính xác TỪNG CHỮ SỐ của số tài khoản và SĐT (không bỏ sót các chữ số lặp liên tiếp như 888, 999, 222, 000)."
     )
 
     hint_lines: list[str] = []
@@ -1835,6 +1853,7 @@ async def analyze_scam(
         "Hãy phân tích cả văn bản, hình ảnh đính kèm (nếu có) và nội dung mã QR, rồi trả về JSON đúng cấu trúc sau:\n"
         "{\n"
         '  "image_too_blurry": false,\n'
+        '  "is_transfer_screen": false,\n'
         '  "image_quality_note": "Lý do ảnh mờ yêu cầu gửi lại bằng tiếng Việt hoặc null",\n'
         '  "risk_score": 0,\n'
         '  "risk_level": "Xanh | Vàng | Đỏ",\n'
@@ -1848,9 +1867,11 @@ async def analyze_scam(
         '  "verification_steps": ["Bước xác minh chính chủ 1", "Bước xác minh chính chủ 2"],\n'
         '  "extracted_text": "Toàn bộ nội dung chữ quan trọng đọc được từ ảnh kết hợp văn bản người dùng",\n'
         '  "extracted_entities": {\n'
-        '    "scammer_account": "STK nghi vấn hoặc null",\n'
-        '    "bank_name": "Tên ngân hàng hoặc null",\n'
-        '    "amount": "Số tiền hoặc null",\n'
+        '    "recipient_name": "Tên người nhận tiền hoặc null",\n'
+        '    "scammer_account": "STK hoặc SĐT ví nhận tiền hoặc null",\n'
+        '    "bank_name": "Tên ngân hàng hoặc Ví MoMo hoặc null",\n'
+        '    "amount": "Số tiền chuyển hoặc null",\n'
+        '    "transfer_note": "Nội dung/lời nhắn chuyển khoản hoặc null",\n'
         '    "time": "Thời gian giao dịch/hạn chót hoặc null",\n'
         '    "phone_or_link": "Số điện thoại hoặc đường link nghi vấn hoặc null"\n'
         "  }\n"
@@ -1878,6 +1899,7 @@ async def analyze_scam(
             return JSONResponse(
                 content={
                     "image_too_blurry": True,
+                    "is_transfer_screen": False,
                     "image_quality_note": unreadable_note,
                     "blur_score": quality_info.get("blur_score"),
                     "risk_score": None,
@@ -1892,9 +1914,11 @@ async def analyze_scam(
                     "verification_steps": [],
                     "extracted_text": user_text,
                     "extracted_entities": {
+                        "recipient_name": None,
                         "scammer_account": None,
                         "bank_name": None,
                         "amount": None,
+                        "transfer_note": None,
                         "time": None,
                         "phone_or_link": None,
                     },
@@ -1922,13 +1946,21 @@ async def analyze_scam(
             qr_content=normalized.get("qr_content"),
             extracted_entities=normalized.get("extracted_entities"),
         )
+        post_text_for_urls = "\n".join(
+            p
+            for p in [
+                normalized.get("extracted_text") or "",
+                str((normalized.get("extracted_entities") or {}).get("transfer_note") or ""),
+            ]
+            if p
+        )
         post_url_info = (
             await asyncio.to_thread(
                 inspect_urls_deterministic,
-                normalized.get("extracted_text") or "",
+                post_text_for_urls,
                 normalized.get("qr_content"),
             )
-            if ((normalized.get("extracted_text") or normalized.get("qr_content")) and not url_info.get("inspected_urls"))
+            if ((post_text_for_urls or normalized.get("qr_content")) and not url_info.get("inspected_urls"))
             else url_info
         )
         all_candidates = post_candidates or pre_candidates
