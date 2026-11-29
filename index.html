@@ -127,366 +127,396 @@
         word-break: break-word !important;
       }
     }
+
+    /* Unified Single-Canvas Composer (Linear / Perplexity style) */
+    .canvas-composer {
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      box-shadow: 0 12px 36px -8px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.03);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .canvas-composer:focus-within {
+      border-color: rgba(165, 0, 100, 0.45);
+      box-shadow: 0 18px 44px -10px rgba(165, 0, 100, 0.12), 0 0 0 3px rgba(165, 0, 100, 0.08);
+    }
+    .editorial-glow {
+      background-image: radial-gradient(ellipse 80% 340px at 50% -40px, rgba(165, 0, 100, 0.06), transparent 72%);
+    }
   </style>
 </head>
-<body class="min-h-screen bg-[#F7F8FA] text-[#0B1220] font-sans flex flex-col antialiased overflow-x-hidden selection:bg-pink-100 selection:text-pink-900">
+<body class="min-h-screen bg-[#F8FAFC] editorial-glow text-[#0B1220] font-sans flex flex-col antialiased overflow-x-hidden selection:bg-pink-100 selection:text-pink-900">
 
   <!-- ====================================================================== -->
-  <!-- HEADER CỐ ĐỊNH CHUẨN FINTECH TỐI GIẢN                                  -->
+  <!-- HEADER KÍNH MỜ HIỆN ĐẠI + THANH CHUYỂN TAB DẠNG SEGMENTED PILL        -->
   <!-- ====================================================================== -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/90">
-    <div class="max-w-5xl mx-auto px-3.5 sm:px-6">
-      <div class="py-3 flex flex-wrap items-center justify-between gap-2.5">
-        <!-- Logo đơn sắc MoMo chuẩn Trust & Authority -->
-        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div class="w-10 h-10 shrink-0 rounded-xl bg-momo-600 flex items-center justify-center text-white shadow-xs">
-            <i data-lucide="shield-check" class="w-5 h-5"></i>
-          </div>
-          <div class="min-w-0">
-            <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 leading-tight truncate">
-              AI Anti-Scam Shield
-            </h1>
-            <p class="text-xs sm:text-sm text-slate-500 font-medium truncate">
-              Lá chắn an toàn tài chính &amp; cấp cứu 5 phút vàng
-            </p>
-          </div>
+  <header class="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200/75">
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-6 min-h-[64px] py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+      <!-- Trái: Thương hiệu tối giản -->
+      <div class="order-1 flex items-center gap-2.5 min-w-0 shrink-0">
+        <div class="w-9 h-9 shrink-0 rounded-xl bg-momo-600 flex items-center justify-center text-white shadow-xs">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
         </div>
-
-        <!-- Cụm công cụ Header: Chữ lớn + Trạng thái DB + Live Counter -->
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            id="fontToggleBtn"
-            type="button"
-            onclick="toggleLargeText()"
-            aria-pressed="false"
-            title="Bật/tắt chế độ chữ lớn dễ đọc cho người lớn tuổi"
-            class="inline-flex items-center gap-1 px-2.5 sm:px-3 min-h-[36px] rounded-lg text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition cursor-pointer"
-          >
-            <span class="font-extrabold">A+</span>
-            <span class="hidden sm:inline">Chữ lớn</span>
-          </button>
-
-          <span id="dbModeBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-lg text-xs font-semibold bg-slate-50 text-slate-600 border border-slate-200">
-            <span id="dbModeDot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
-            <span id="dbModeText">Đang kết nối...</span>
-          </span>
-
-          <button
-            id="liveCounterBtn"
-            type="button"
-            onclick="switchTab('knowledge')"
-            class="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-lg text-xs sm:text-sm font-bold bg-momo-50 text-momo-600 border border-pink-200 hover:bg-momo-100 transition cursor-pointer"
-            title="Xem Kho Tri Thức AI"
-          >
-            <i data-lucide="database" class="w-4 h-4 shrink-0"></i>
-            <span>Kho tri thức: <strong id="knowledgeCounter" class="tabular-nums">--</strong> thủ đoạn</span>
-          </button>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 leading-tight truncate">
+            AI Anti-Scam Shield
+          </h1>
+          <p class="hidden xl:block text-[11px] text-slate-500 font-medium truncate">
+            Lá chắn an toàn tài chính
+          </p>
         </div>
       </div>
 
-      <!-- Thanh chuyển 3 Tab chính -->
-      <nav class="flex gap-1 sm:gap-2 -mb-px overflow-x-auto [scrollbar-width:none]" aria-label="Điều hướng chính">
+      <!-- Giữa (Desktop) / Hàng 2 (Mobile): Floating Segmented Control Pill Switcher -->
+      <nav class="order-3 lg:order-2 w-full lg:w-auto lg:shrink-0 bg-slate-100/95 p-1 rounded-xl border border-slate-200/70 grid grid-cols-3 lg:flex items-center gap-1" aria-label="Điều hướng chính">
         <button
           id="tabBtnScanner"
           type="button"
           onclick="switchTab('scanner')"
-          class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-5 min-h-[44px] text-xs sm:text-base font-bold border-b-2 border-momo-600 text-momo-600 transition cursor-pointer whitespace-nowrap"
+          class="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3.5 min-h-[36px] rounded-lg text-[11px] sm:text-sm font-bold bg-white text-slate-900 shadow-xs hover:text-slate-900 transition-all cursor-pointer whitespace-nowrap"
         >
-          <i data-lucide="scan-search" class="w-4 h-4 shrink-0"></i>
-          <span>Kiểm tra &amp; Cấp cứu</span>
+          <i data-lucide="scan-search" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-momo-600"></i>
+          <span class="sm:hidden">Kiểm tra</span>
+          <span class="hidden sm:inline">Kiểm tra &amp; Cấp cứu</span>
         </button>
         <button
           id="tabBtnMomoDemo"
           type="button"
           onclick="switchTab('momo_demo')"
-          class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-5 min-h-[44px] text-xs sm:text-base font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-900 transition cursor-pointer whitespace-nowrap"
+          class="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3.5 min-h-[36px] rounded-lg text-[11px] sm:text-sm font-semibold text-slate-500 hover:text-slate-900 transition-all cursor-pointer whitespace-nowrap"
         >
-          <i data-lucide="smartphone" class="w-4 h-4 shrink-0"></i>
-          <span>Mô phỏng Nhúng Ví</span>
-          <span class="hidden sm:inline px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-mono text-[10px] font-bold uppercase">SDK</span>
+          <i data-lucide="smartphone" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i>
+          <span class="sm:hidden">Nhúng Ví</span>
+          <span class="hidden sm:inline">Nhúng Ví MoMo</span>
         </button>
         <button
           id="tabBtnKnowledge"
           type="button"
           onclick="switchTab('knowledge')"
-          class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-5 min-h-[44px] text-xs sm:text-base font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-900 transition cursor-pointer whitespace-nowrap"
+          class="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3.5 min-h-[36px] rounded-lg text-[11px] sm:text-sm font-semibold text-slate-500 hover:text-slate-900 transition-all cursor-pointer whitespace-nowrap"
         >
-          <i data-lucide="book-open-check" class="w-4 h-4 shrink-0"></i>
-          <span>Kho Tri Thức AI</span>
+          <i data-lucide="book-open-check" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i>
+          <span>Kho Tri Thức</span>
         </button>
       </nav>
+
+      <!-- Phải: Cụm công cụ nhỏ gọn (Chữ lớn + Trạng thái DB + Bộ đếm mẫu) -->
+      <div class="order-2 lg:order-3 flex items-center gap-1.5 shrink-0">
+        <button
+          id="fontToggleBtn"
+          type="button"
+          onclick="toggleLargeText()"
+          aria-pressed="false"
+          title="Bật/tắt chế độ chữ lớn dễ đọc cho người lớn tuổi"
+          class="inline-flex items-center gap-1 px-2.5 min-h-[34px] rounded-full text-xs font-bold bg-slate-100/90 text-slate-700 border border-slate-200/80 hover:bg-slate-200/80 transition cursor-pointer"
+        >
+          <span class="font-extrabold">A+</span>
+          <span class="hidden 2xl:inline">Chữ lớn</span>
+        </button>
+
+        <span id="dbModeBadge" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 min-h-[34px] rounded-full text-[11px] font-semibold bg-slate-100/70 text-slate-600 border border-slate-200/80">
+          <span id="dbModeDot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+          <span id="dbModeText" class="max-w-[110px] truncate">Đang kết nối...</span>
+        </span>
+
+        <button
+          id="liveCounterBtn"
+          type="button"
+          onclick="switchTab('knowledge')"
+          class="inline-flex items-center gap-1 px-2.5 min-h-[34px] rounded-full text-xs font-bold bg-momo-50 text-momo-600 border border-pink-200/90 hover:bg-momo-100 transition cursor-pointer"
+          title="Xem Kho Tri Thức AI"
+        >
+          <i data-lucide="database" class="w-3.5 h-3.5 shrink-0"></i>
+          <span><strong id="knowledgeCounter" class="tabular-nums">--</strong><span class="hidden xl:inline"> thủ đoạn</span></span>
+        </button>
+      </div>
     </div>
   </header>
 
   <!-- ====================================================================== -->
   <!-- NỘI DUNG CHÍNH                                                         -->
   <!-- ====================================================================== -->
-  <main class="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-7">
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-6 sm:py-10">
 
     <!-- ==================================================================== -->
-    <!-- TAB 1: KIỂM TRA & CẤP CỨU (4 KHỐI TỪ TRÊN XUỐNG)                     -->
+    <!-- TAB 1: KIỂM TRA & CẤP CỨU (EDITORIAL HERO + SINGLE-CANVAS COMPOSER)  -->
     <!-- ==================================================================== -->
-    <section id="tabScanner" class="space-y-5 sm:space-y-6">
+    <section id="tabScanner" class="space-y-8 sm:space-y-10">
 
-      <!-- Lối tắt Cấp cứu 1 chạm dạng Trust Alert Strip thanh lịch -->
-      <div class="surface-card rounded-2xl border-l-4 border-l-rose-700 px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-center shrink-0">
-            <i data-lucide="siren" class="w-5 h-5"></i>
+      <!-- Vùng nhập chính rộng rãi, tối giản (max-w-3xl căn giữa) -->
+      <div class="max-w-3xl mx-auto space-y-5">
+
+        <!-- Editorial Hero trực tiếp trên nền giấy #F8FAFC (Không đóng khung) -->
+        <div class="text-center space-y-2.5 pt-1 sm:pt-2">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs text-xs font-semibold text-slate-600">
+            <span class="w-1.5 h-1.5 rounded-full bg-momo-600"></span>
+            <span>Bảo vệ giao dịch trực tuyến • AI + SHA-256</span>
           </div>
-          <p class="text-sm sm:text-base font-bold text-slate-900 leading-snug">
-            Đã lỡ chuyển tiền, lộ mã OTP hoặc bấm link lạ?
+          <h2 class="text-2xl sm:text-[34px] font-extrabold text-slate-900 tracking-tight leading-[1.18]">
+            Kiểm tra tin nhắn &amp; mã QR trước khi chuyển tiền
+          </h2>
+          <p class="text-sm sm:text-base text-slate-500 max-w-xl mx-auto leading-relaxed">
+            Dán đoạn chat, số tài khoản hoặc tải ảnh chụp màn hình để lá chắn đánh giá rủi ro ngay lập tức.
           </p>
         </div>
-        <button
-          type="button"
-          onclick="openDirectEmergencyMode()"
-          class="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-4 min-h-[42px] rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-sm transition cursor-pointer"
+
+        <!-- KHỐI 1: UNIFIED SINGLE-CANVAS COMPOSER -->
+        <div
+          id="inputBoxSection"
+          ondragover="handleDragOver(event)"
+          ondragleave="handleDragLeave(event)"
+          ondrop="handleDrop(event)"
+          class="canvas-composer rounded-3xl overflow-hidden"
         >
-          <span>Cấp cứu 5 phút vàng ngay</span>
-          <i data-lucide="arrow-right" class="w-4 h-4"></i>
-        </button>
-      </div>
+          <!-- Input ẩn cho chọn file & chụp ảnh -->
+          <input
+            id="imageInput"
+            type="file"
+            accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+            class="hidden"
+            onchange="handleFileSelect(event)"
+          />
+          <input
+            id="cameraInput"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="hidden"
+            onchange="handleFileSelect(event)"
+          />
 
-      <!-- KHỐI 1: NẠP BẰNG CHỨNG (INPUT BOX) -->
-      <div id="inputBoxSection" class="surface-card rounded-2xl p-4 sm:p-6 space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Kiểm tra tin nhắn, biên lai &amp; mã QR nghi ngờ
-            </h2>
-            <p class="text-sm text-slate-600 mt-0.5">
-              Dán tin nhắn, tải ảnh chụp màn hình hoặc nhấn <kbd class="px-1.5 py-0.5 text-xs font-mono font-bold bg-slate-100 border border-slate-300 rounded">Ctrl+V</kbd> để dán ảnh trực tiếp.
-            </p>
-          </div>
-          <button
-            type="button"
-            onclick="resetAllInputs()"
-            class="self-start inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer shrink-0"
-          >
-            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-            <span>Làm mới khung nhập</span>
-          </button>
-        </div>
-
-        <!-- Thanh "Dùng thử nhanh" (3 nút 1-Click Demo không cắt chữ) -->
-        <div class="space-y-2">
-          <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700">
-            <i data-lucide="zap" class="w-4 h-4 text-momo-600 shrink-0"></i>
-            <span>Dùng thử nhanh (1 chạm nạp sẵn bằng chứng mẫu):</span>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <button
-              type="button"
-              data-demo-key="demo_chat"
-              onclick="applyDemo('demo_chat')"
-              class="demo-preset-btn min-h-[60px] px-3.5 py-3 rounded-xl bg-slate-50/80 border border-slate-200 hover:bg-white hover:border-momo-600 text-slate-800 transition cursor-pointer flex items-start gap-3 text-left"
-            >
-              <div class="w-9 h-9 rounded-lg bg-rose-50 text-rose-700 border border-rose-200/80 flex items-center justify-center shrink-0 mt-0.5">
-                <i data-lucide="message-square-warning" class="w-4 h-4"></i>
-              </div>
-              <div class="min-w-0">
-                <span class="block text-sm font-bold text-slate-900 leading-snug">Tin nhắn giả danh lừa đảo</span>
-                <span class="block text-xs text-slate-500 mt-0.5 leading-snug">Mạo danh Công an / cài VNeID</span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              data-demo-key="demo_bill"
-              onclick="applyDemo('demo_bill')"
-              class="demo-preset-btn min-h-[60px] px-3.5 py-3 rounded-xl bg-slate-50/80 border border-slate-200 hover:bg-white hover:border-momo-600 text-slate-800 transition cursor-pointer flex items-start gap-3 text-left"
-            >
-              <div class="w-9 h-9 rounded-lg bg-momo-50 text-momo-600 border border-pink-200/80 flex items-center justify-center shrink-0 mt-0.5">
-                <i data-lucide="qr-code" class="w-4 h-4"></i>
-              </div>
-              <div class="min-w-0">
-                <span class="block text-sm font-bold text-slate-900 leading-snug">Biên lai giả / Mã QR lạ</span>
-                <span class="block text-xs text-slate-500 mt-0.5 leading-snug">Fake bill lỗi giờ &amp; QR giả mạo</span>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              data-demo-key="demo_urgent"
-              onclick="applyDemo('demo_urgent')"
-              class="demo-preset-btn min-h-[60px] px-3.5 py-3 rounded-xl bg-slate-50/80 border border-slate-200 hover:bg-white hover:border-momo-600 text-slate-800 transition cursor-pointer flex items-start gap-3 text-left"
-            >
-              <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/80 flex items-center justify-center shrink-0 mt-0.5">
-                <i data-lucide="heart-pulse" class="w-4 h-4"></i>
-              </div>
-              <div class="min-w-0">
-                <span class="block text-sm font-bold text-slate-900 leading-snug">Tin nhắn người thân cấp cứu</span>
-                <span class="block text-xs text-slate-500 mt-0.5 leading-snug">Cần xác minh tránh sập bẫy gấp</span>
-              </div>
-            </button>
-          </div>
-        </div>
-
-        <!-- Ô nhập văn bản & Khung tải ảnh -->
-        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
-          <!-- Textarea -->
-          <div class="lg:col-span-3 flex flex-col">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <label for="evidenceText" class="text-sm sm:text-base font-bold text-slate-800">
-                1. Nội dung tin nhắn, đường link hoặc số tài khoản
-              </label>
-              <span class="hidden sm:inline text-xs text-slate-400 font-medium">Ctrl+Enter để kiểm tra</span>
-            </div>
+          <!-- Vùng nhập liệu thoáng (Borderless Textarea + Đính kèm gọn gàng) -->
+          <div class="p-4 sm:p-6 pb-3.5 space-y-3.5">
+            <label for="evidenceText" class="sr-only">Nội dung tin nhắn, đường link hoặc số tài khoản</label>
             <textarea
               id="evidenceText"
-              rows="5"
-              placeholder="Ví dụ: Dán đoạn chat Zalo/SMS, link yêu cầu cài app VNeID, số tài khoản hoặc mô tả tình huống tại đây..."
-              class="w-full flex-1 min-h-[156px] p-3.5 sm:p-4 text-base rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-500 focus:border-momo-500 transition resize-y leading-relaxed"
+              rows="4"
+              placeholder="Dán tin nhắn Zalo/SMS, link lạ yêu cầu cài VNeID, số tài khoản nghi ngờ hoặc mô tả tình huống tại đây..."
+              class="w-full min-h-[112px] bg-transparent border-0 p-0 text-base sm:text-[17px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0 resize-y leading-relaxed"
             ></textarea>
-          </div>
 
-          <!-- Khung tải ảnh Drag & Drop / Click -->
-          <div class="lg:col-span-2 flex flex-col">
-            <label class="text-sm sm:text-base font-bold text-slate-800 mb-1.5">
-              2. Ảnh chụp tin nhắn, bill hoặc QR (tùy chọn)
-            </label>
-
-            <input
-              id="imageInput"
-              type="file"
-              accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-              class="hidden"
-              onchange="handleFileSelect(event)"
-            />
-            <input
-              id="cameraInput"
-              type="file"
-              accept="image/*"
-              capture="environment"
-              class="hidden"
-              onchange="handleFileSelect(event)"
-            />
-
-            <!-- Vùng kéo thả / chọn ảnh -->
+            <!-- Vùng kéo thả / dán ảnh tinh gọn ngay trong canvas -->
             <div
               id="dropZone"
               onclick="document.getElementById('imageInput').click()"
               ondragover="handleDragOver(event)"
               ondragleave="handleDragLeave(event)"
               ondrop="handleDrop(event)"
-              class="flex-1 min-h-[156px] rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-pink-50/40 hover:border-momo-500 flex flex-col items-center justify-center text-center p-4 transition cursor-pointer"
+              class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 hover:bg-pink-50/40 hover:border-momo-400 px-3.5 py-2.5 flex items-center justify-between gap-3 transition cursor-pointer"
             >
-              <div class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-momo-600 shadow-xs mb-2">
-                <i data-lucide="image-plus" class="w-5 h-5"></i>
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-xl bg-white border border-slate-200/90 flex items-center justify-center text-momo-600 shadow-2xs shrink-0">
+                  <i data-lucide="image-plus" class="w-4 h-4"></i>
+                </div>
+                <p class="text-xs sm:text-sm font-medium text-slate-600 truncate">
+                  Đính kèm ảnh chụp tin nhắn, bill hoặc nhấn <kbd class="px-1.5 py-0.5 text-[11px] font-mono font-bold bg-white border border-slate-300 rounded text-slate-700">Ctrl+V</kbd> để dán
+                </p>
               </div>
-              <p class="text-sm font-bold text-slate-700">
-                Chọn ảnh, kéo thả hoặc <span class="text-momo-600">Ctrl+V</span>
-              </p>
-              <p class="text-xs text-slate-500 mt-1">
-                Hỗ trợ PNG, JPG, WEBP (tối đa 10MB)
-              </p>
-              <button
-                type="button"
-                onclick="event.stopPropagation(); document.getElementById('cameraInput').click()"
-                class="mt-2.5 inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-lg bg-white border border-slate-300 hover:border-momo-500 hover:text-momo-600 text-xs font-bold text-slate-700 shadow-2xs transition cursor-pointer"
-              >
-                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-                <span>Chụp ảnh trực tiếp</span>
-              </button>
+              <span class="hidden sm:inline-block text-[11px] font-mono font-medium text-slate-400 shrink-0">
+                PNG / JPG / WEBP
+              </span>
             </div>
 
-            <!-- Khung xem trước ảnh đã chọn (bấm ảnh để phóng to Lightbox) -->
+            <!-- Khung xem trước ảnh đã chọn dạng Inline Attachment Chip -->
             <div
               id="imagePreviewBox"
-              class="hidden relative rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col items-center gap-2 min-h-[156px] justify-center"
+              class="hidden rounded-2xl border border-slate-200 bg-slate-50/90 p-2.5 sm:p-3 flex items-center justify-between gap-3"
             >
+              <div class="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onclick="openImageLightbox()"
+                  title="Bấm để phóng to ảnh"
+                  class="group relative shrink-0 cursor-zoom-in rounded-xl overflow-hidden border border-slate-200 bg-white shadow-2xs"
+                >
+                  <img
+                    id="imagePreviewThumb"
+                    src=""
+                    alt="Ảnh bằng chứng xem trước"
+                    class="w-14 h-14 object-cover"
+                  />
+                  <span class="absolute inset-0 bg-slate-900/35 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white">
+                    <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                  </span>
+                </button>
+                <div class="min-w-0">
+                  <p id="imagePreviewName" class="text-xs sm:text-sm font-bold text-slate-800 truncate"></p>
+                  <button
+                    type="button"
+                    onclick="openImageLightbox()"
+                    class="text-xs font-semibold text-momo-600 hover:underline mt-0.5 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <i data-lucide="maximize-2" class="w-3 h-3 shrink-0"></i>
+                    <span class="whitespace-nowrap">Xem ảnh lớn</span>
+                  </button>
+                </div>
+              </div>
               <button
                 type="button"
                 onclick="clearSelectedImage()"
                 title="Xóa ảnh để chọn lại"
-                class="absolute top-2 right-2 w-8 h-8 rounded-full bg-slate-900/85 hover:bg-red-600 text-white flex items-center justify-center shadow transition cursor-pointer z-10"
+                class="w-8 h-8 rounded-full bg-white hover:bg-rose-600 border border-slate-200 hover:border-rose-600 text-slate-600 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 <i data-lucide="x" class="w-4 h-4"></i>
               </button>
+            </div>
+
+            <!-- Hộp báo lỗi tiếng Việt -->
+            <div
+              id="inputErrorBox"
+              class="hidden rounded-2xl bg-red-50 border border-red-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div class="flex items-start gap-2.5 text-red-800 text-sm font-medium">
+                <i data-lucide="alert-circle" class="w-5 h-5 text-red-600 shrink-0 mt-0.5"></i>
+                <span id="inputErrorText"></span>
+              </div>
+              <button
+                id="retryAnalyzeBtn"
+                type="button"
+                onclick="analyzeEvidence()"
+                class="hidden self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-4 min-h-[38px] rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+              >
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Thử lại</span>
+              </button>
+            </div>
+
+            <!-- Thanh trạng thái xử lý cuốn chiếu theo bước -->
+            <div
+              id="analyzeLoadingBox"
+              class="hidden relative overflow-hidden rounded-2xl bg-slate-50 border border-slate-200 p-3.5 sm:p-4 space-y-3"
+            >
+              <div class="absolute inset-x-0 top-0 h-1 bg-slate-200 overflow-hidden">
+                <div class="h-full w-1/2 bg-momo-600 scan-shimmer"></div>
+              </div>
+              <div class="flex items-center gap-3 pt-0.5">
+                <div class="w-5 h-5 border-2 border-momo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+                <p id="loadingStepText" class="text-sm sm:text-base font-bold text-slate-900">
+                  1. Đang quét mã QR &amp; đối chiếu Kho tri thức...
+                </p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-semibold">
+                <div id="stepPill1" class="px-3 py-2 rounded-xl bg-white border border-momo-600/40 text-slate-900 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-momo-600 animate-pulse"></span>
+                  <span>1. Quét QR &amp; Kho tri thức</span>
+                </div>
+                <div id="stepPill2" class="px-3 py-2 rounded-xl bg-white/70 border border-slate-200 text-slate-500 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+                  <span>2. Phân tích tâm lý &amp; bill</span>
+                </div>
+                <div id="stepPill3" class="px-3 py-2 rounded-xl bg-white/70 border border-slate-200 text-slate-500 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+                  <span>3. Tổng hợp hướng xử lý</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Thanh công cụ dưới cùng của Composer -->
+          <div class="px-4 sm:px-6 py-3 bg-slate-50/75 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                onclick="openImageLightbox()"
-                title="Bấm để phóng to ảnh"
-                class="group relative cursor-zoom-in rounded-lg overflow-hidden border border-slate-200 bg-white"
+                onclick="document.getElementById('imageInput').click()"
+                class="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl bg-white hover:bg-slate-100 border border-slate-200/90 text-xs font-bold text-slate-700 transition cursor-pointer"
               >
-                <img
-                  id="imagePreviewThumb"
-                  src=""
-                  alt="Ảnh bằng chứng xem trước"
-                  class="max-h-36 w-auto object-contain"
-                />
-                <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[11px] font-semibold opacity-90 group-hover:opacity-100 inline-flex items-center gap-1">
-                  <i data-lucide="zoom-in" class="w-3 h-3"></i>
-                  Phóng to
-                </span>
+                <i data-lucide="upload" class="w-3.5 h-3.5 text-momo-600"></i>
+                <span>Tải ảnh / Bill</span>
               </button>
-              <p id="imagePreviewName" class="text-xs font-semibold text-slate-600 truncate max-w-full px-2"></p>
+              <button
+                type="button"
+                onclick="document.getElementById('cameraInput').click()"
+                class="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl bg-white hover:bg-slate-100 border border-slate-200/90 text-xs font-bold text-slate-700 transition cursor-pointer"
+              >
+                <i data-lucide="camera" class="w-3.5 h-3.5 text-slate-600"></i>
+                <span>Chụp ảnh</span>
+              </button>
+              <button
+                type="button"
+                onclick="resetAllInputs()"
+                class="inline-flex items-center gap-1.5 px-2.5 min-h-[36px] rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition cursor-pointer"
+                title="Xóa hết nội dung đang nhập"
+              >
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Làm mới</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-3 ml-auto">
+              <span class="hidden sm:inline text-xs font-medium text-slate-400">Ctrl+Enter</span>
+              <button
+                id="analyzeSubmitBtn"
+                type="button"
+                onclick="analyzeEvidence()"
+                class="min-h-[44px] px-5 sm:px-6 rounded-2xl bg-momo-600 hover:bg-momo-700 active:scale-[0.99] text-white text-sm sm:text-base font-bold shadow-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <i data-lucide="shield-check" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                <span>Kiểm tra ngay</span>
+              </button>
             </div>
           </div>
         </div>
 
-        <!-- Hộp báo lỗi tiếng Việt -->
-        <div
-          id="inputErrorBox"
-          class="hidden rounded-xl bg-red-50 border border-red-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div class="flex items-start gap-2.5 text-red-800 text-sm sm:text-base font-medium">
-            <i data-lucide="alert-circle" class="w-5 h-5 text-red-600 shrink-0 mt-0.5"></i>
-            <span id="inputErrorText"></span>
+        <!-- 3 Demo Chips trực tiếp trên nền canvas (Không khung xám bọc ngoài) -->
+        <div class="space-y-2.5 pt-0.5">
+          <p class="text-center text-xs font-semibold text-slate-500">
+            Hoặc chạm 1 lần để thử nhanh bằng chứng mẫu:
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              data-demo-key="demo_chat"
+              onclick="applyDemo('demo_chat')"
+              class="demo-preset-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 hover:border-momo-400 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+            >
+              <span class="w-2 h-2 rounded-full bg-rose-600 shrink-0"></span>
+              <span>Giả danh Công an / VNeID</span>
+            </button>
+
+            <button
+              type="button"
+              data-demo-key="demo_bill"
+              onclick="applyDemo('demo_bill')"
+              class="demo-preset-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 hover:border-momo-400 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+            >
+              <span class="w-2 h-2 rounded-full bg-momo-600 shrink-0"></span>
+              <span>Biên lai giả &amp; Mã QR</span>
+            </button>
+
+            <button
+              type="button"
+              data-demo-key="demo_urgent"
+              onclick="applyDemo('demo_urgent')"
+              class="demo-preset-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 hover:border-momo-400 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+            >
+              <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+              <span>Người thân báo cấp cứu</span>
+            </button>
           </div>
-          <button
-            id="retryAnalyzeBtn"
-            type="button"
-            onclick="analyzeEvidence()"
-            class="hidden self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-bold transition cursor-pointer"
-          >
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-            <span>Thử lại</span>
-          </button>
         </div>
 
-        <!-- Thanh trạng thái xử lý cuốn chiếu theo bước -->
-        <div
-          id="analyzeLoadingBox"
-          class="hidden relative overflow-hidden rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3"
-        >
-          <div class="absolute inset-x-0 top-0 h-1 bg-slate-200 overflow-hidden">
-            <div class="h-full w-1/2 bg-momo-600 scan-shimmer"></div>
-          </div>
-          <div class="flex items-center gap-3 pt-0.5">
-            <div class="w-5 h-5 border-2 border-momo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
-            <p id="loadingStepText" class="text-sm sm:text-base font-bold text-slate-900">
-              1. Đang quét mã QR &amp; đối chiếu Kho tri thức...
+        <!-- Dải lối tắt Cấp cứu 1 chạm tinh tế ngay dưới composer -->
+        <div class="rounded-2xl bg-white/85 border border-slate-200/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/80 flex items-center justify-center shrink-0">
+              <i data-lucide="siren" class="w-4 h-4"></i>
+            </span>
+            <p class="text-xs sm:text-sm font-semibold text-slate-700 leading-snug">
+              Đã lỡ chuyển tiền, lộ mã OTP hoặc bấm đường link lạ?
             </p>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs sm:text-sm font-semibold">
-            <div id="stepPill1" class="px-3 py-2 rounded-lg bg-white border border-momo-600/40 text-slate-900 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-momo-600 animate-pulse"></span>
-              <span>1. Quét QR &amp; Kho tri thức</span>
-            </div>
-            <div id="stepPill2" class="px-3 py-2 rounded-lg bg-white/70 border border-slate-200 text-slate-500 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-slate-300"></span>
-              <span>2. Phân tích tâm lý &amp; bill</span>
-            </div>
-            <div id="stepPill3" class="px-3 py-2 rounded-lg bg-white/70 border border-slate-200 text-slate-500 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-slate-300"></span>
-              <span>3. Tổng hợp hướng xử lý</span>
-            </div>
-          </div>
+          <button
+            type="button"
+            onclick="openDirectEmergencyMode()"
+            class="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[36px] rounded-xl bg-rose-50 hover:bg-rose-700 text-rose-700 hover:text-white border border-rose-200 hover:border-rose-700 font-bold text-xs sm:text-sm transition cursor-pointer"
+          >
+            <span>Cấp cứu 5 phút vàng</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </button>
         </div>
-
-        <!-- Nút hành động chính chuẩn Solid Fintech -->
-        <button
-          id="analyzeSubmitBtn"
-          type="button"
-          onclick="analyzeEvidence()"
-          class="w-full min-h-[52px] py-3.5 px-6 rounded-xl bg-momo-600 hover:bg-momo-700 active:scale-[0.99] text-white text-base sm:text-lg font-extrabold shadow-sm flex items-center justify-center gap-2.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          <i data-lucide="shield-check" class="w-5 h-5"></i>
-          <span>Kiểm tra ngay</span>
-        </button>
       </div>
+
+      <!-- Khung chứa các thẻ kết quả (max-w-4xl căn giữa cân đối) -->
+      <div class="max-w-4xl mx-auto space-y-5">
 
       <!-- ================================================================== -->
       <!-- KHUNG CẢNH BÁO ẢNH QUÁ MỜ — YÊU CẦU GỬI LẠI ẢNH RÕ NÉT HƠN       -->
@@ -1150,49 +1180,68 @@
         </div>
       </div>
 
+      </div>
     </section>
 
     <!-- ==================================================================== -->
     <!-- TAB 2: MÔ PHỎNG NHÚNG VÍ MOMO (PRE-TRANSFER SHIELD SDK DEMO)        -->
     <!-- ==================================================================== -->
-    <section id="tabMomoDemo" class="hidden space-y-5 sm:space-y-6">
-      <div class="surface-card rounded-2xl border-l-4 border-l-momo-600 p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="space-y-1.5">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-momo-50 text-momo-600 border border-pink-200">
-            <i data-lucide="plug-zap" class="w-3.5 h-3.5"></i>
-            Pre-Transfer API / SDK Demo
+    <section id="tabMomoDemo" class="hidden space-y-6 sm:space-y-8">
+      <!-- Phần mở đầu gọn gàng + 2 Thẻ chọn kịch bản trình bày trong 15 giây -->
+      <div class="max-w-3xl mx-auto text-center space-y-4">
+        <div class="space-y-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs text-xs font-semibold text-slate-600">
+            <span class="w-1.5 h-1.5 rounded-full bg-momo-600"></span>
+            <span>Pre-Transfer Shield SDK • Trình diễn 1 chạm</span>
           </span>
-          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug tracking-tight">
-            Mô phỏng Lá chắn Tiền Giao Dịch trên Ví MoMo
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
+            Chặn giao dịch lừa đảo ngay trước bước nhập mật khẩu
           </h2>
-          <p class="text-sm text-slate-600 max-w-2xl leading-relaxed">
-            Kiểm tra rủi ro giao dịch theo thời gian thực ngay trước bước xác nhận mật khẩu/OTP — Chặn giao dịch lừa đảo 15 giây, giữ mượt giao dịch sạch.
+          <p class="text-sm sm:text-base text-slate-500 max-w-xl mx-auto leading-relaxed">
+            Chọn nhanh 1 tình huống bên dưới rồi bấm <strong class="text-slate-800">Xác nhận chuyển tiền</strong> trên màn hình ví.
           </p>
         </div>
-        <div class="flex flex-wrap gap-2 shrink-0">
+
+        <!-- 2 Thẻ chọn kịch bản tương tác trực quan -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-2xl mx-auto">
           <button
+            id="momoPresetBtnScam"
             type="button"
             onclick="fillMomoPreset('scam')"
-            class="px-3.5 min-h-[40px] rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5"
+            class="rounded-2xl p-3.5 sm:p-4 bg-rose-50/75 border border-rose-300 ring-2 ring-rose-500/20 hover:border-rose-400 transition cursor-pointer flex items-start gap-3"
           >
-            <i data-lucide="shield-alert" class="w-4 h-4"></i>
-            <span>Kịch bản Lừa đảo (Chặn 15s)</span>
+            <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="shield-alert" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-extrabold text-slate-900">1. Kịch bản Lừa đảo</p>
+              <p class="text-xs text-slate-600 mt-0.5">Chuyển 15tr STK nghi vấn • Bật khiên chặn 15s</p>
+            </div>
           </button>
+
           <button
+            id="momoPresetBtnSafe"
             type="button"
             onclick="fillMomoPreset('safe')"
-            class="px-3.5 min-h-[40px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5"
+            class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200 hover:border-emerald-400 transition cursor-pointer flex items-start gap-3"
           >
-            <i data-lucide="shield-check" class="w-4 h-4"></i>
-            <span>Kịch bản An toàn (Thông qua)</span>
+            <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-extrabold text-slate-900">2. Kịch bản Giao dịch sạch</p>
+              <p class="text-xs text-slate-600 mt-0.5">Chuyển 150k cho bạn bè • Đi qua mượt mà</p>
+            </div>
           </button>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <!-- Cột trái: Khung Smartphone Ví MoMo mô phỏng với Status Bar & Bottom Sheet -->
+      <!-- Khung 2 cột cân đối: Trái = Màn hình Xác nhận MoMo | Phải = Luồng 3 bước + Drawer kỹ thuật -->
+      <div class="max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- CỘT TRÁI: MÀN HÌNH XÁC NHẬN GIAO DỊCH MOMO CHÂN THẬT -->
         <div class="lg:col-span-5">
-          <div id="momoPhoneCard" class="relative mx-auto max-w-sm min-h-[560px] rounded-[32px] border-[5px] border-slate-900 bg-white shadow-xl overflow-hidden flex flex-col">
+          <div id="momoPhoneCard" class="relative mx-auto w-full max-w-[360px] min-h-[540px] rounded-[36px] border-[6px] border-slate-900 bg-white shadow-[0_24px_60px_-12px_rgba(15,23,42,0.18)] overflow-hidden flex flex-col">
             <!-- Thanh trạng thái điện thoại thực tế -->
             <div class="bg-momo-600 text-white px-5 pt-2.5 pb-1 flex items-center justify-between text-[11px] font-bold">
               <span class="tabular-nums">9:41</span>
@@ -1203,96 +1252,144 @@
               </span>
             </div>
 
-            <!-- Header Ví MoMo đơn sắc -->
-            <div class="bg-momo-600 text-white px-5 pt-2 pb-4 flex items-center justify-between border-b border-pink-700/40">
+            <!-- Header Màn hình Xác nhận Ví MoMo -->
+            <div class="bg-momo-600 text-white px-5 pt-2 pb-4 flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="w-8 h-8 rounded-xl bg-white text-momo-600 font-black text-xs flex items-center justify-center shadow-2xs">
                   ví
                 </div>
                 <div>
-                  <p class="text-sm font-extrabold leading-tight">Chuyển tiền Ngân hàng</p>
-                  <p class="text-[11px] text-pink-100">Bảo vệ bởi AI Anti-Scam Shield</p>
+                  <p class="text-sm font-extrabold leading-tight">Xác nhận giao dịch</p>
+                  <p class="text-[11px] text-pink-100">Lá chắn AI đang bảo vệ</p>
                 </div>
               </div>
-              <span class="px-2 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold">SDK</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
+                Shield On
+              </span>
             </div>
 
-            <!-- Form chuyển tiền trong điện thoại -->
-            <div class="p-4 sm:p-5 space-y-3 flex-1 flex flex-col justify-between">
-              <div class="space-y-3">
-                <div>
-                  <label for="momoRecipient" class="block text-xs font-bold text-slate-600 mb-1">Người nhận</label>
-                  <input
-                    id="momoRecipient"
-                    type="text"
-                    value="NGUYEN VAN HUNG (Xác minh VNeID)"
-                    class="w-full px-3 py-2 text-sm font-bold rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600"
-                  />
+            <!-- Nội dung xác nhận giao dịch gọn gàng -->
+            <div class="flex-1 flex flex-col justify-between bg-slate-50/70">
+              <div class="space-y-3 p-4">
+                <!-- Khối Số tiền nổi bật trung tâm -->
+                <div class="rounded-2xl bg-white border border-slate-200/80 p-4 text-center shadow-2xs">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Số tiền chuyển</p>
+                  <p id="momoViewAmount" class="text-3xl font-extrabold text-slate-900 tabular-nums tracking-tight mt-1">
+                    15.000.000đ
+                  </p>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label for="momoBank" class="block text-xs font-bold text-slate-600 mb-1">Ngân hàng</label>
-                    <input
-                      id="momoBank"
-                      type="text"
-                      value="Techcombank"
-                      class="w-full px-3 py-2 text-sm font-semibold rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600"
-                    />
+                <!-- Biên nhận thông tin dạng key-value sạch sẽ -->
+                <div class="rounded-2xl bg-white border border-slate-200/80 divide-y divide-slate-100 px-3.5 text-xs shadow-2xs">
+                  <div class="py-2.5 flex items-start justify-between gap-3">
+                    <span class="text-slate-500 font-medium shrink-0">Người nhận</span>
+                    <span id="momoViewRecipient" class="font-bold text-slate-900 text-right break-words">NGUYEN VAN HUNG (Xác minh VNeID)</span>
                   </div>
-                  <div>
-                    <label for="momoAccount" class="block text-xs font-bold text-slate-600 mb-1">Số tài khoản</label>
-                    <input
-                      id="momoAccount"
-                      type="text"
-                      value="1903888999222"
-                      class="w-full px-3 py-2 text-sm font-mono font-bold rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600"
-                    />
+                  <div class="py-2.5 flex items-center justify-between gap-3">
+                    <span class="text-slate-500 font-medium shrink-0">Ngân hàng</span>
+                    <span id="momoViewBank" class="font-semibold text-slate-800 text-right">Techcombank</span>
+                  </div>
+                  <div class="py-2.5 flex items-center justify-between gap-3">
+                    <span class="text-slate-500 font-medium shrink-0">Số tài khoản</span>
+                    <span id="momoViewAccount" class="font-mono font-bold text-slate-900 tabular-nums text-right">1903888999222</span>
+                  </div>
+                  <div class="py-2.5 flex items-start justify-between gap-3">
+                    <span class="text-slate-500 font-medium shrink-0">Lời nhắn</span>
+                    <span id="momoViewNote" class="text-slate-700 text-right break-words">Chuyen tien xac minh ho so VNeID cong an yeu cau gap</span>
                   </div>
                 </div>
 
-                <div>
-                  <label for="momoAmount" class="block text-xs font-bold text-slate-600 mb-1">Số tiền chuyển (VNĐ)</label>
-                  <input
-                    id="momoAmount"
-                    type="text"
-                    value="15.000.000"
-                    class="w-full px-3 py-2 text-lg font-extrabold text-momo-600 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600 tabular-nums"
-                  />
+                <!-- Nút nhỏ mở tùy chỉnh thông tin nếu muốn thử số liệu khác -->
+                <div class="text-center">
+                  <button
+                    id="momoEditToggleBtn"
+                    type="button"
+                    onclick="toggleMomoEditFields()"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-momo-600 hover:bg-white transition cursor-pointer"
+                  >
+                    <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
+                    <span id="momoEditToggleLabel">Sửa dữ liệu giao dịch thử nghiệm</span>
+                  </button>
                 </div>
 
-                <div>
-                  <label for="momoNote" class="block text-xs font-bold text-slate-600 mb-1">Lời nhắn / Lý do chuyển</label>
-                  <textarea
-                    id="momoNote"
-                    rows="2"
-                    class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600"
-                  >Chuyen tien xac minh ho so VNeID cong an yeu cau gap</textarea>
+                <!-- Khung nhập tùy chỉnh ẩn mặc định -->
+                <div id="momoEditFieldsBox" class="hidden rounded-2xl bg-white border border-slate-200 p-3 space-y-2.5 text-xs">
+                  <div>
+                    <label for="momoRecipient" class="block text-[11px] font-bold text-slate-500 mb-1">Người nhận</label>
+                    <input
+                      id="momoRecipient"
+                      type="text"
+                      value="NGUYEN VAN HUNG (Xác minh VNeID)"
+                      oninput="syncMomoViewFromInputs()"
+                      class="w-full px-2.5 py-1.5 text-xs font-bold rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600"
+                    />
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label for="momoBank" class="block text-[11px] font-bold text-slate-500 mb-1">Ngân hàng</label>
+                      <input
+                        id="momoBank"
+                        type="text"
+                        value="Techcombank"
+                        oninput="syncMomoViewFromInputs()"
+                        class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600"
+                      />
+                    </div>
+                    <div>
+                      <label for="momoAccount" class="block text-[11px] font-bold text-slate-500 mb-1">Số tài khoản</label>
+                      <input
+                        id="momoAccount"
+                        type="text"
+                        value="1903888999222"
+                        oninput="syncMomoViewFromInputs()"
+                        class="w-full px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label for="momoAmount" class="block text-[11px] font-bold text-slate-500 mb-1">Số tiền (VNĐ)</label>
+                    <input
+                      id="momoAmount"
+                      type="text"
+                      value="15.000.000"
+                      oninput="syncMomoViewFromInputs()"
+                      class="w-full px-2.5 py-1.5 text-xs font-extrabold text-momo-600 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600 tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label for="momoNote" class="block text-[11px] font-bold text-slate-500 mb-1">Lời nhắn</label>
+                    <textarea
+                      id="momoNote"
+                      rows="2"
+                      oninput="syncMomoViewFromInputs()"
+                      class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-momo-600"
+                    >Chuyen tien xac minh ho so VNeID cong an yeu cau gap</textarea>
+                  </div>
                 </div>
               </div>
 
-              <div class="space-y-2.5 pt-1">
-                <!-- Loading trong điện thoại -->
-                <div id="momoLoadingBox" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center gap-2.5 text-xs sm:text-sm font-bold text-slate-900">
+              <!-- Đáy màn hình điện thoại: Loading + Kết quả Xanh + Nút Xác nhận chính -->
+              <div class="p-4 pt-2 bg-white border-t border-slate-100 space-y-2.5">
+                <div id="momoLoadingBox" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center gap-2.5 text-xs font-bold text-slate-900">
                   <div class="w-4 h-4 border-2 border-momo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
-                  <span>Lá chắn SDK đang kiểm tra giao dịch thực tế...</span>
+                  <span>Lá chắn đang quét SHA-256 &amp; ngữ nghĩa...</span>
                 </div>
 
-                <!-- Kết quả An toàn (Xanh) trong điện thoại -->
                 <div id="momoSafePassBox" class="hidden rounded-xl bg-emerald-50 border border-emerald-300 p-3 space-y-2">
                   <div class="flex items-start gap-2">
                     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5"></i>
                     <div>
-                      <p class="text-xs sm:text-sm font-extrabold text-emerald-950">Giao dịch an toàn — Không có rủi ro</p>
-                      <p id="momoSafePassDesc" class="text-xs text-emerald-800 mt-0.5 leading-relaxed"></p>
+                      <p class="text-xs font-extrabold text-emerald-950">Giao dịch an toàn — Không có rủi ro</p>
+                      <p id="momoSafePassDesc" class="text-[11px] text-emerald-800 mt-0.5 leading-relaxed"></p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onclick="showToast('Giao dịch hợp lệ đã được cho phép tiếp tục (Demo)!', 'success')"
-                    class="w-full min-h-[38px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer"
+                    class="w-full min-h-[36px] rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer"
                   >
-                    Xác nhận chuyển tiền ngay ✓
+                    Hoàn tất chuyển tiền ngay ✓
                   </button>
                 </div>
 
@@ -1300,10 +1397,10 @@
                   id="momoTransferSubmitBtn"
                   type="button"
                   onclick="runMomoTransferSimulation()"
-                  class="w-full min-h-[48px] rounded-xl bg-momo-600 hover:bg-momo-700 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base shadow-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                  class="w-full min-h-[48px] rounded-2xl bg-momo-600 hover:bg-momo-700 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base shadow-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
                 >
-                  <i data-lucide="arrow-right-circle" class="w-5 h-5"></i>
-                  <span>Tiếp tục chuyển tiền</span>
+                  <i data-lucide="lock-keyhole" class="w-4 h-4"></i>
+                  <span>Xác nhận chuyển tiền</span>
                 </button>
               </div>
             </div>
@@ -1350,76 +1447,142 @@
           </div>
         </div>
 
-        <!-- Cột phải: Bảng Telemetry API & Giá trị kinh doanh cho MoMo -->
+        <!-- CỘT PHẢI: LUỒNG TRỰC QUAN 3 BƯỚC + NGĂN KỸ THUẬT THU GỌN -->
         <div class="lg:col-span-7 space-y-4">
-          <div class="surface-card rounded-2xl p-4 sm:p-6 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-start sm:items-center gap-2 min-w-0">
-                <i data-lucide="activity" class="w-5 h-5 text-momo-600 shrink-0 mt-0.5 sm:mt-0"></i>
-                <span class="min-w-0 break-words">Thông số API Thời gian thực (<code class="text-xs sm:text-sm font-mono bg-slate-100 px-1.5 py-0.5 rounded">POST /api/analyze</code>)</span>
-              </h3>
-              <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
-                Hybrid + SHA-256
+          <!-- Thẻ 3 bước xử lý ngầm dễ thuyết trình -->
+          <div class="surface-card rounded-3xl p-5 sm:p-6 space-y-5">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Cơ chế bảo vệ ngầm</p>
+                <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
+                  3 bước xử lý trước khi tiền rời ví
+                </h3>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-xs font-mono font-bold text-slate-700 shrink-0">
+                <i data-lucide="gauge" class="w-3.5 h-3.5 text-momo-600"></i>
+                <span id="momoMetricLatency" class="tabular-nums">--</span>
               </span>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <p class="text-xs font-semibold text-slate-500">Độ trễ phản hồi</p>
-                <p id="momoMetricLatency" class="text-lg font-extrabold font-mono text-slate-900 tabular-nums mt-0.5">--</p>
+            <div class="space-y-3">
+              <!-- Bước 1 -->
+              <div id="momoFlowStep1" class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:p-4 flex items-start gap-3 transition">
+                <span id="momoStep1Num" class="w-7 h-7 rounded-full bg-white border border-slate-300 text-xs font-extrabold text-slate-700 flex items-center justify-center shrink-0">1</span>
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-sm font-bold text-slate-900">Đối chiếu băm ẩn danh SHA-256</p>
+                    <span id="momoStep1Badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-600">Sẵn sàng</span>
+                  </div>
+                  <p id="momoStep1Desc" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                    So khớp dấu vân tay số tài khoản với danh sách lừa đảo cộng đồng (không lưu dữ liệu gốc).
+                  </p>
+                </div>
               </div>
-              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <p class="text-xs font-semibold text-slate-500">Điểm Kỹ thuật</p>
-                <p id="momoMetricTech" class="text-lg font-extrabold font-mono text-slate-900 tabular-nums mt-0.5">--</p>
+
+              <!-- Bước 2 -->
+              <div id="momoFlowStep2" class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:p-4 flex items-start gap-3 transition">
+                <span id="momoStep2Num" class="w-7 h-7 rounded-full bg-white border border-slate-300 text-xs font-extrabold text-slate-700 flex items-center justify-center shrink-0">2</span>
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-sm font-bold text-slate-900">AI đọc ngữ nghĩa lý do chuyển tiền</p>
+                    <span id="momoStep2Badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-600">Sẵn sàng</span>
+                  </div>
+                  <p id="momoStep2Desc" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Phát hiện dấu hiệu thúc ép tâm lý, giả danh công an, mượn tiền cấp cứu hoặc xác minh tài khoản.
+                  </p>
+                </div>
               </div>
-              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <p class="text-xs font-semibold text-slate-500">Điểm AI</p>
-                <p id="momoMetricAi" class="text-lg font-extrabold font-mono text-slate-900 tabular-nums mt-0.5">--</p>
-              </div>
-              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <p class="text-xs font-semibold text-slate-500">Quyết định SDK</p>
-                <p id="momoMetricAction" class="text-sm sm:text-base font-extrabold text-momo-600 mt-1">Sẵn sàng</p>
+
+              <!-- Bước 3 -->
+              <div id="momoFlowStep3" class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:p-4 flex items-start gap-3 transition">
+                <span id="momoStep3Num" class="w-7 h-7 rounded-full bg-white border border-slate-300 text-xs font-extrabold text-slate-700 flex items-center justify-center shrink-0">3</span>
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-sm font-bold text-slate-900">Hành động tại màn hình xác nhận</p>
+                    <span id="momoStep3Badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-600">Chờ lệnh</span>
+                  </div>
+                  <p id="momoStep3Desc" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Giao dịch sạch đi qua liền mạch • Giao dịch nguy cơ cao bật Bottom Sheet khóa đếm ngược 15 giây.
+                  </p>
+                </div>
               </div>
             </div>
 
-            <div class="space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Live JSON Payload trả về từ Backend:</p>
-                <div class="flex items-center gap-1.5">
-                  <button
-                    id="copyMomoJsonBtn"
-                    type="button"
-                    onclick="copyTextById('momoApiJsonPreview', 'copyMomoJsonBtn')"
-                    class="inline-flex items-center gap-1 px-2.5 min-h-[30px] rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold text-slate-700 transition cursor-pointer"
-                  >
-                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                    <span>Sao chép JSON</span>
-                  </button>
-                  <button
-                    id="toggleMomoJsonBtn"
-                    type="button"
-                    onclick="toggleMomoJsonViewer()"
-                    class="inline-flex items-center gap-1 px-2.5 min-h-[30px] rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold text-slate-700 transition cursor-pointer"
-                  >
-                    <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5"></i>
-                    <span id="toggleMomoJsonText">Mở rộng JSON</span>
-                  </button>
-                </div>
+            <!-- 3 điểm nhấn giá trị ngắn gọn -->
+            <div class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-slate-600">
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-4 h-4 text-momo-600 shrink-0"></i>
+                <span class="font-semibold">Chặn trước bước OTP</span>
               </div>
-              <pre id="momoApiJsonPreview" class="max-h-48 overflow-auto rounded-xl bg-slate-900 text-emerald-300 p-3.5 text-xs font-mono leading-relaxed whitespace-pre-wrap break-words transition-all">// Bấm "Tiếp tục chuyển tiền" bên trái hoặc chọn 1 kịch bản ở trên để xem phản hồi thực tế từ API...</pre>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="zap" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                <span class="font-semibold">Mượt cho giao dịch sạch</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="lock" class="w-4 h-4 text-slate-700 shrink-0"></i>
+                <span class="font-semibold">Zero Raw PII Storage</span>
+              </div>
             </div>
           </div>
 
-          <div class="surface-card rounded-2xl border-l-4 border-l-slate-900 p-4 sm:p-5 space-y-2.5">
-            <h4 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
-              <i data-lucide="trending-up" class="w-4 h-4 text-momo-600"></i>
-              <span>Giá trị triển khai cho Hệ sinh thái MoMo</span>
-            </h4>
-            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
-              <li>• <strong>Chặn thiệt hại trước khi tiền rời ví:</strong> Kết hợp đối chiếu băm một chiều SHA-256 danh sách STK nghi vấn và AI ngữ nghĩa ngay lúc nhập lệnh chuyển.</li>
-              <li>• <strong>Không làm chậm giao dịch sạch:</strong> Giao dịch bạn bè bình thường chấm Mức Xanh đi qua liền mạch, không hiện popup gây phiền.</li>
-              <li>• <strong>Zero Raw PII Storage:</strong> Chỉ lưu dấu vân tay băm SHA-256 trên đám mây, đáp ứng chuẩn bảo vệ dữ liệu cá nhân tài chính.</li>
-            </ul>
+          <!-- Ngăn kỹ thuật & JSON API thu gọn mặc định (cho Ban giám khảo Kỹ thuật) -->
+          <div id="momoTechDetailsAccordion" class="rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-2xs">
+            <button
+              id="momoTechDrawerBtn"
+              type="button"
+              onclick="toggleMomoTechDrawer()"
+              class="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/80 transition cursor-pointer"
+            >
+              <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700">
+                <i data-lucide="code-2" class="w-4 h-4 text-momo-600 shrink-0"></i>
+                <span>Xem thông số kỹ thuật &amp; JSON API (dành cho lập trình viên)</span>
+              </span>
+              <i id="momoTechDrawerChevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
+            </button>
+
+            <div id="momoTechDrawerBody" class="hidden border-t border-slate-100 p-4 sm:p-5 space-y-4 bg-slate-50/50">
+              <div class="grid grid-cols-3 gap-2.5">
+                <div class="rounded-xl bg-white border border-slate-200 p-3">
+                  <p class="text-[11px] font-semibold text-slate-500">Điểm Kỹ thuật</p>
+                  <p id="momoMetricTech" class="text-base font-extrabold font-mono text-slate-900 tabular-nums mt-0.5">--</p>
+                </div>
+                <div class="rounded-xl bg-white border border-slate-200 p-3">
+                  <p class="text-[11px] font-semibold text-slate-500">Điểm AI</p>
+                  <p id="momoMetricAi" class="text-base font-extrabold font-mono text-slate-900 tabular-nums mt-0.5">--</p>
+                </div>
+                <div class="rounded-xl bg-white border border-slate-200 p-3">
+                  <p class="text-[11px] font-semibold text-slate-500">Quyết định SDK</p>
+                  <p id="momoMetricAction" class="text-xs sm:text-sm font-extrabold text-momo-600 mt-1">Sẵn sàng</p>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">JSON trả về từ POST /api/analyze:</p>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      id="copyMomoJsonBtn"
+                      type="button"
+                      onclick="copyTextById('momoApiJsonPreview', 'copyMomoJsonBtn')"
+                      class="inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 transition cursor-pointer"
+                    >
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                      <span>Sao chép</span>
+                    </button>
+                    <button
+                      id="toggleMomoJsonBtn"
+                      type="button"
+                      onclick="toggleMomoJsonViewer()"
+                      class="inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 transition cursor-pointer"
+                    >
+                      <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5"></i>
+                      <span id="toggleMomoJsonText">Mở rộng JSON</span>
+                    </button>
+                  </div>
+                </div>
+                <pre id="momoApiJsonPreview" class="max-h-48 overflow-auto rounded-xl bg-slate-900 text-emerald-300 p-3.5 text-xs font-mono leading-relaxed whitespace-pre-wrap break-words transition-all">// Bấm "Xác nhận chuyển tiền" bên trái để xem phản hồi thực tế từ API...</pre>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1764,7 +1927,7 @@
       showToast(next ? 'Đã bật chế độ chữ lớn dễ đọc' : 'Đã trở về cỡ chữ tiêu chuẩn');
     }
 
-    // Chuyển 3 Tab chính kèm hiệu ứng tab-enter mượt
+    // Chuyển 3 Tab chính (Segmented Pill Switcher) kèm hiệu ứng tab-enter mượt
     function switchTab(tabName) {
       const tabMap = {
         scanner: { panel: document.getElementById('tabScanner'), btn: document.getElementById('tabBtnScanner') },
@@ -1782,10 +1945,14 @@
           void pair.panel.offsetWidth;
           pair.panel.classList.add('tab-enter');
         }
-        pair.btn.classList.toggle('border-momo-600', isCurrent);
-        pair.btn.classList.toggle('text-momo-600', isCurrent);
-        pair.btn.classList.toggle('border-transparent', !isCurrent);
+        pair.btn.classList.toggle('bg-white', isCurrent);
+        pair.btn.classList.toggle('text-slate-900', isCurrent);
+        pair.btn.classList.toggle('shadow-xs', isCurrent);
+        pair.btn.classList.toggle('font-bold', isCurrent);
         pair.btn.classList.toggle('text-slate-500', !isCurrent);
+        pair.btn.classList.toggle('font-semibold', !isCurrent);
+        const iconEl = pair.btn.querySelector('svg, i');
+        if (iconEl) iconEl.classList.toggle('text-momo-600', isCurrent);
       });
       lucide.createIcons();
     }
@@ -1843,12 +2010,15 @@
 
     function highlightDemoButton(demoKey) {
       document.querySelectorAll('.demo-preset-btn').forEach((btn) => {
-        const isActive = demoKey && btn.dataset.demoKey === demoKey;
+        const isActive = Boolean(demoKey && btn.dataset.demoKey === demoKey);
         btn.classList.toggle('ring-2', isActive);
-        btn.classList.toggle('ring-momo-600', isActive);
+        btn.classList.toggle('ring-momo-600/20', isActive);
         btn.classList.toggle('border-momo-600', isActive);
-        btn.classList.toggle('bg-white', isActive);
-        btn.classList.toggle('bg-slate-50/80', !isActive);
+        btn.classList.toggle('bg-pink-50/75', isActive);
+        btn.classList.toggle('text-momo-700', isActive);
+        btn.classList.toggle('border-slate-200', !isActive);
+        btn.classList.toggle('bg-white', !isActive);
+        btn.classList.toggle('text-slate-700', !isActive);
       });
     }
 
@@ -1924,12 +2094,14 @@
 
     function handleDragOver(event) {
       event.preventDefault();
-      document.getElementById('dropZone').classList.add('border-momo-500', 'bg-pink-50/70');
+      document.getElementById('dropZone')?.classList.add('border-momo-500', 'bg-pink-50/70');
+      document.getElementById('inputBoxSection')?.classList.add('ring-2', 'ring-momo-500/30');
     }
 
     function handleDragLeave(event) {
       event.preventDefault();
-      document.getElementById('dropZone').classList.remove('border-momo-500', 'bg-pink-50/70');
+      document.getElementById('dropZone')?.classList.remove('border-momo-500', 'bg-pink-50/70');
+      document.getElementById('inputBoxSection')?.classList.remove('ring-2', 'ring-momo-500/30');
     }
 
     function handleDrop(event) {
@@ -2851,6 +3023,113 @@
       label.textContent = isExpanded ? 'Mở rộng JSON' : 'Thu gọn JSON';
     }
 
+    function toggleMomoTechDrawer() {
+      const body = document.getElementById('momoTechDrawerBody');
+      const chevron = document.getElementById('momoTechDrawerChevron');
+      if (!body) return;
+      const willShow = body.classList.contains('hidden');
+      body.classList.toggle('hidden', !willShow);
+      if (chevron) chevron.classList.toggle('rotate-180', willShow);
+      lucide.createIcons();
+    }
+
+    function toggleMomoEditFields() {
+      const box = document.getElementById('momoEditFieldsBox');
+      const label = document.getElementById('momoEditToggleLabel');
+      if (!box) return;
+      const willShow = box.classList.contains('hidden');
+      box.classList.toggle('hidden', !willShow);
+      if (label) {
+        label.textContent = willShow ? 'Thu gọn khung sửa' : 'Sửa dữ liệu giao dịch thử nghiệm';
+      }
+    }
+
+    function syncMomoViewFromInputs() {
+      const recipient = (document.getElementById('momoRecipient')?.value || '').trim() || 'Chưa nhập tên';
+      const bank = (document.getElementById('momoBank')?.value || '').trim() || 'Ngân hàng';
+      const account = (document.getElementById('momoAccount')?.value || '').trim() || '--';
+      const rawAmount = (document.getElementById('momoAmount')?.value || '').trim() || '0';
+      const formattedAmount = /[đd]/i.test(rawAmount) ? rawAmount : `${rawAmount}đ`;
+      const note = (document.getElementById('momoNote')?.value || '').trim() || '(Không có lời nhắn)';
+
+      const mapText = {
+        momoViewRecipient: recipient,
+        momoViewBank: bank,
+        momoViewAccount: account,
+        momoViewAmount: formattedAmount,
+        momoViewNote: note
+      };
+      Object.entries(mapText).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      });
+    }
+
+    function setMomoStepState(stepIdx, badgeText, descText, tone = 'idle') {
+      const card = document.getElementById(`momoFlowStep${stepIdx}`);
+      const num = document.getElementById(`momoStep${stepIdx}Num`);
+      const badge = document.getElementById(`momoStep${stepIdx}Badge`);
+      const desc = document.getElementById(`momoStep${stepIdx}Desc`);
+      if (!card || !num || !badge || !desc) return;
+
+      const styles = {
+        idle: {
+          card: 'rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:p-4 flex items-start gap-3 transition',
+          num: 'w-7 h-7 rounded-full bg-white border border-slate-300 text-xs font-extrabold text-slate-700 flex items-center justify-center shrink-0',
+          badge: 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-600'
+        },
+        running: {
+          card: 'rounded-2xl border border-momo-300 bg-pink-50/50 p-3.5 sm:p-4 flex items-start gap-3 transition',
+          num: 'w-7 h-7 rounded-full bg-momo-600 text-xs font-extrabold text-white flex items-center justify-center shrink-0',
+          badge: 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-momo-100 text-momo-700'
+        },
+        safe: {
+          card: 'rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 sm:p-4 flex items-start gap-3 transition',
+          num: 'w-7 h-7 rounded-full bg-emerald-600 text-xs font-extrabold text-white flex items-center justify-center shrink-0',
+          badge: 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800'
+        },
+        warn: {
+          card: 'rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 sm:p-4 flex items-start gap-3 transition',
+          num: 'w-7 h-7 rounded-full bg-amber-600 text-xs font-extrabold text-white flex items-center justify-center shrink-0',
+          badge: 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800'
+        },
+        danger: {
+          card: 'rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5 sm:p-4 flex items-start gap-3 transition',
+          num: 'w-7 h-7 rounded-full bg-rose-600 text-xs font-extrabold text-white flex items-center justify-center shrink-0',
+          badge: 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800'
+        }
+      };
+      const st = styles[tone] || styles.idle;
+      card.className = st.card;
+      num.className = st.num;
+      badge.className = st.badge;
+      badge.textContent = badgeText;
+      if (descText) desc.textContent = descText;
+    }
+
+    function resetMomoFlowSteps() {
+      setMomoStepState(
+        1,
+        'Sẵn sàng',
+        'So khớp dấu vân tay số tài khoản với danh sách lừa đảo cộng đồng (không lưu dữ liệu gốc).',
+        'idle'
+      );
+      setMomoStepState(
+        2,
+        'Sẵn sàng',
+        'Phát hiện dấu hiệu thúc ép tâm lý, giả danh công an, mượn tiền cấp cứu hoặc xác minh tài khoản.',
+        'idle'
+      );
+      setMomoStepState(
+        3,
+        'Chờ lệnh',
+        'Giao dịch sạch đi qua liền mạch • Giao dịch nguy cơ cao bật Bottom Sheet khóa đếm ngược 15 giây.',
+        'idle'
+      );
+      const latencyEl = document.getElementById('momoMetricLatency');
+      if (latencyEl) latencyEl.textContent = '--';
+    }
+
     function setMomoSheetVisible(show) {
       const backdrop = document.getElementById('momoSheetBackdrop');
       const overlay = document.getElementById('momoInterceptOverlay');
@@ -2870,21 +3149,39 @@
       document.getElementById('momoSafePassBox')?.classList.add('hidden');
       setMomoSheetVisible(false);
 
-      if (mode === 'safe') {
+      const btnScam = document.getElementById('momoPresetBtnScam');
+      const btnSafe = document.getElementById('momoPresetBtnSafe');
+      const isSafe = mode === 'safe';
+
+      if (btnScam) {
+        btnScam.className = !isSafe
+          ? 'rounded-2xl p-3.5 sm:p-4 bg-rose-50/75 border border-rose-300 ring-2 ring-rose-500/20 hover:border-rose-400 transition cursor-pointer flex items-start gap-3'
+          : 'rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200 hover:border-rose-300 transition cursor-pointer flex items-start gap-3';
+      }
+      if (btnSafe) {
+        btnSafe.className = isSafe
+          ? 'rounded-2xl p-3.5 sm:p-4 bg-emerald-50/75 border border-emerald-300 ring-2 ring-emerald-500/20 hover:border-emerald-400 transition cursor-pointer flex items-start gap-3'
+          : 'rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200 hover:border-emerald-400 transition cursor-pointer flex items-start gap-3';
+      }
+
+      if (isSafe) {
         document.getElementById('momoRecipient').value = 'TRAN MINH ANH';
         document.getElementById('momoBank').value = 'MB Bank';
         document.getElementById('momoAccount').value = '0999111222';
         document.getElementById('momoAmount').value = '150.000';
         document.getElementById('momoNote').value = 'Gui ban tien an bun bo trua nay';
-        showToast('Đã nạp kịch bản chuyển tiền bạn bè an toàn!');
+        showToast('Đã chọn Kịch bản Sạch — Bấm "Xác nhận chuyển tiền" để xem!');
       } else {
         document.getElementById('momoRecipient').value = 'NGUYEN VAN HUNG (Xác minh VNeID)';
         document.getElementById('momoBank').value = 'Techcombank';
         document.getElementById('momoAccount').value = '1903888999222';
         document.getElementById('momoAmount').value = '15.000.000';
         document.getElementById('momoNote').value = 'Chuyen tien xac minh ho so VNeID cong an yeu cau gap';
-        showToast('Đã nạp kịch bản chuyển tiền nghi vấn lừa đảo!');
+        showToast('Đã chọn Kịch bản Lừa đảo — Bấm "Xác nhận chuyển tiền" để test khiên!');
       }
+
+      syncMomoViewFromInputs();
+      resetMomoFlowSteps();
     }
 
     function toggleMomoVerifyCheck() {
@@ -2909,6 +3206,7 @@
 
     async function runMomoTransferSimulation() {
       clearMomoCountdown();
+      syncMomoViewFromInputs();
       const recipient = (document.getElementById('momoRecipient')?.value || '').trim();
       const bank = (document.getElementById('momoBank')?.value || '').trim();
       const account = (document.getElementById('momoAccount')?.value || '').trim();
@@ -2938,6 +3236,10 @@
       setMomoSheetVisible(false);
       loadingBox.classList.remove('hidden');
 
+      setMomoStepState(1, 'Đang quét...', 'Đang băm SHA-256 số tài khoản và đối chiếu danh sách cảnh báo...', 'running');
+      setMomoStepState(2, 'Đang phân tích...', 'AI đang đọc ngữ nghĩa người nhận và lời nhắn chuyển khoản...', 'running');
+      setMomoStepState(3, 'Đang tổng hợp...', 'Chờ điểm rủi ro Hybrid để đưa ra quyết định tại ví...', 'running');
+
       const formData = new FormData();
       formData.append('text', payloadText);
 
@@ -2945,27 +3247,70 @@
         const response = await fetch('/api/analyze', { method: 'POST', body: formData });
         const data = await response.json();
         if (!response.ok) {
+          resetMomoFlowSteps();
           showToast(data?.detail || 'Lỗi gọi API kiểm tra giao dịch.', 'error');
           return;
         }
 
         const score = Number(data.risk_score ?? 0);
         const bd = data.risk_breakdown || {};
+        const techScore = Number(bd.technical_score ?? 0);
+        const aiScore = Number(bd.ai_score ?? score);
+        const alerts = Array.isArray(bd.entity_hash_alerts) ? bd.entity_hash_alerts : [];
         const decision = score >= 70 ? 'INTERCEPT (CHẶN)' : (score >= 40 ? 'WARN (XÁC MINH)' : 'ALLOW (AN TOÀN)');
 
         document.getElementById('momoMetricLatency').textContent =
           typeof data.latency_ms === 'number' ? `${data.latency_ms} ms` : '--';
-        document.getElementById('momoMetricTech').textContent = `${bd.technical_score ?? 0} / 100`;
-        document.getElementById('momoMetricAi').textContent = `${bd.ai_score ?? score} / 100`;
+        document.getElementById('momoMetricTech').textContent = `${techScore} / 100`;
+        document.getElementById('momoMetricAi').textContent = `${aiScore} / 100`;
         document.getElementById('momoMetricAction').textContent = decision;
         document.getElementById('momoApiJsonPreview').textContent = JSON.stringify(data, null, 2);
 
+        if (alerts.length > 0) {
+          const top = alerts[0];
+          setMomoStepState(
+            1,
+            `Khớp (${top.report_count} báo cáo)`,
+            `Thực thể ${top.masked_preview} trùng khớp danh sách SHA-256 nghi vấn (+${techScore}đ kỹ thuật).`,
+            'danger'
+          );
+        } else {
+          setMomoStepState(
+            1,
+            'Sạch (0 trùng)',
+            `Không thấy dấu vân tay STK này trong danh sách cảnh báo cộng đồng.`,
+            'safe'
+          );
+        }
+
+        const aiTone = aiScore >= 70 ? 'danger' : (aiScore >= 40 ? 'warn' : 'safe');
+        setMomoStepState(
+          2,
+          `AI: ${aiScore}/100`,
+          data.summary || 'Đã phân tích xong ngữ nghĩa lời nhắn chuyển tiền.',
+          aiTone
+        );
+
         if (score < 40) {
+          setMomoStepState(
+            3,
+            'ALLOW • Cho qua',
+            'Giao dịch hợp lệ không làm gián đoạn trải nghiệm thanh toán của người dùng.',
+            'safe'
+          );
           document.getElementById('momoSafePassDesc').textContent = data.summary || 'Không phát hiện dấu hiệu rủi ro từ SHA-256 hoặc AI.';
           safeBox.classList.remove('hidden');
           showToast('Lá chắn xác nhận giao dịch an toàn!', 'success');
         } else {
           const isHigh = score >= 70;
+          setMomoStepState(
+            3,
+            isHigh ? 'CHẶN 15 GIÂY' : 'YÊU CẦU XÁC MINH',
+            isHigh
+              ? `Tổng điểm ${score}/100: Đã bật Bottom Sheet chặn chuyển tiền và khóa nút tiếp tục 15 giây.`
+              : `Tổng điểm ${score}/100: Yêu cầu tích xác nhận đã gọi kiểm chứng người nhận.`,
+            isHigh ? 'danger' : 'warn'
+          );
           overlayBox.className = isHigh
             ? 'w-full max-h-[88%] overflow-y-auto rounded-t-3xl bg-white border-t-4 border-rose-700 p-4 space-y-3 shadow-2xl sheet-slide-up'
             : 'w-full max-h-[88%] overflow-y-auto rounded-t-3xl bg-white border-t-4 border-amber-600 p-4 space-y-3 shadow-2xl sheet-slide-up';
@@ -2981,11 +3326,10 @@
           scoreEl.textContent = `${score}/100`;
 
           const titleEl = document.getElementById('momoInterceptTitle');
-          titleEl.className = isHigh ? 'text-sm font-extrabold leading-snug text-slate-900' : 'text-sm font-extrabold leading-snug text-slate-900';
+          titleEl.className = 'text-sm font-extrabold leading-snug text-slate-900';
           titleEl.textContent = data.summary || 'Phát hiện dấu hiệu bất thường trong giao dịch này!';
 
           const hashBox = document.getElementById('momoInterceptHashAlert');
-          const alerts = Array.isArray(bd.entity_hash_alerts) ? bd.entity_hash_alerts : [];
           if (alerts.length > 0) {
             const top = alerts[0];
             hashBox.textContent = `Cảnh báo SHA-256: STK/Thực thể ${top.masked_preview} đã có ${top.report_count} lượt báo cáo cộng đồng!`;
@@ -3033,6 +3377,7 @@
         }
       } catch (err) {
         console.error('Lỗi mô phỏng ví MoMo:', err);
+        resetMomoFlowSteps();
         showToast('Không thể kết nối máy chủ mô phỏng lúc này.', 'error');
       } finally {
         loadingBox.classList.add('hidden');
@@ -3270,6 +3615,7 @@
       });
 
       lucide.createIcons();
+      syncMomoViewFromInputs();
       loadKnowledge(true);
     });
   </script>
