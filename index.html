@@ -889,7 +889,7 @@
           <div id="hybridHashAlertsBox" class="hidden space-y-2">
             <p class="text-xs font-extrabold uppercase tracking-wide text-rose-700 flex items-center gap-1.5">
               <i data-lucide="fingerprint" class="w-4 h-4 shrink-0"></i>
-              <span>Cảnh báo dấu vân tay HMAC-SHA256 (Giả danh hóa, không lưu PII thô):</span>
+              <span>Cảnh báo dấu vân tay HMAC-SHA256 (Giả danh hóa các định danh nhạy cảm):</span>
             </p>
             <div id="hybridHashAlertsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
           </div>
@@ -1249,7 +1249,7 @@
         <div class="space-y-2">
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs text-xs font-semibold text-slate-600">
             <span class="w-1.5 h-1.5 rounded-full bg-momo-600"></span>
-            <span>Pre-Transfer Shield SDK • AI tự suy luận độc lập</span>
+            <span>Pre-Transfer Shield SDK • Phân tích trực tiếp theo dữ liệu giao dịch</span>
           </span>
           <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
             Kiểm tra giao dịch ngay trước bước nhập mật khẩu
@@ -1384,7 +1384,7 @@
                     />
                     <div class="min-w-0">
                       <p id="momoScreenshotLabel" class="text-xs font-extrabold text-emerald-900 truncate">Đã quét tự động từ ảnh</p>
-                      <p class="text-[11px] text-emerald-700 truncate">Dữ liệu đã điền vào phiếu chuyển tiền</p>
+                      <p class="text-[11px] text-emerald-800 leading-snug">Kiểm tra lại STK &amp; số tiền vừa đọc; bấm sửa trực tiếp nếu lệch chữ số.</p>
                     </div>
                   </div>
                   <button
@@ -1468,7 +1468,7 @@
               <div class="p-4 pt-2 bg-white border-t border-slate-100 space-y-2.5">
                 <div id="momoLoadingBox" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center gap-2.5 text-xs font-bold text-slate-900">
                   <div class="w-4 h-4 border-2 border-momo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
-                  <span>AI &amp; HMAC-SHA256 đang phân tích độc lập...</span>
+                  <span>AI &amp; HMAC-SHA256 đang kiểm tra dữ liệu giao dịch...</span>
                 </div>
 
                 <div id="momoSafePassBox" class="hidden rounded-xl bg-emerald-50 border border-emerald-300 p-3 space-y-2">
@@ -1533,6 +1533,15 @@
                     <span>Dừng giao dịch an toàn (Khuyên dùng)</span>
                   </button>
                   <button
+                    id="momoEditScannedBtn"
+                    type="button"
+                    onclick="editMomoScannedInputs()"
+                    class="hidden w-full min-h-[38px] rounded-xl border border-pink-200 bg-pink-50/80 hover:bg-pink-100 text-momo-700 text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <i data-lucide="pencil-line" class="w-3.5 h-3.5"></i>
+                    <span>Sửa số vừa đọc từ ảnh (STK / số tiền)</span>
+                  </button>
+                  <button
                     id="momoProceedRiskyBtn"
                     type="button"
                     disabled
@@ -1574,7 +1583,7 @@
                     <span id="momoStep1Badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 text-slate-600">Sẵn sàng</span>
                   </div>
                   <p id="momoStep1Desc" class="text-xs text-slate-600 mt-1 leading-relaxed">
-                    Tự động đọc ảnh/thông tin giao dịch và so khớp vân tay STK, SĐT, URL lừa đảo (không lưu dữ liệu gốc).
+                    Tự động đọc ảnh/thông tin giao dịch và so khớp vân tay STK, SĐT, URL lừa đảo (giả danh hóa các định danh nhạy cảm bằng HMAC-SHA256).
                   </p>
                 </div>
               </div>
@@ -1691,7 +1700,9 @@
                 </p>
                 <ul class="space-y-1 text-slate-600 leading-relaxed">
                   <li>• <strong>Đầu vào (<code class="font-mono text-[11px]">multipart/form-data</code>):</strong> <code class="font-mono text-[11px]">text</code> (nội dung/thông tin lệnh chuyển) và/hoặc <code class="font-mono text-[11px]">image</code> (ảnh chụp màn hình giao dịch).</li>
-                  <li>• <strong>Đầu ra chính:</strong> <code class="font-mono text-[11px]">risk_score</code> (0–100), <code class="font-mono text-[11px]">risk_level</code> (<code class="font-mono text-[11px]">Xanh|Vàng|Đỏ</code>), <code class="font-mono text-[11px]">is_transfer_screen</code>, <code class="font-mono text-[11px]">fallback_mode</code> (Fail-Safe khi AI gián đoạn), và <code class="font-mono text-[11px]">risk_breakdown</code>.</li>
+                  <li>• <strong>Đầu ra chính:</strong> <code class="font-mono text-[11px]">risk_score</code> (0–100), <code class="font-mono text-[11px]">risk_level</code> (<code class="font-mono text-[11px]">Xanh|Vàng|Đỏ</code>), <code class="font-mono text-[11px]">is_transfer_screen</code>, <code class="font-mono text-[11px]">fallback_mode</code> (Fail-Safe khi AI gián đoạn), <code class="font-mono text-[11px]">token_usage</code> và <code class="font-mono text-[11px]">risk_breakdown</code>.</li>
+                  <li>• <strong>Chống thao túng AI (Prompt Injection Guard):</strong> Bằng chứng nằm trong thẻ cô lập <code class="font-mono text-[11px]">&lt;UNTRUSTED_EVIDENCE&gt;</code>; điểm kỹ thuật làm điểm sàn (không cho AI hạ điểm); bắt câu ra lệnh cả trong văn bản lẫn ảnh chụp.</li>
+                  <li>• <strong>Đo kiểm thực nghiệm (72 ca độc lập):</strong> Độ trễ TB <strong>2.884,5 ms</strong> (P50: 2.567 ms, P95: 4.645,2 ms), TB 5.320,2 tokens/lượt (~<strong>$2,618 / 1.000 lượt</strong> theo bảng giá <code class="font-mono text-[11px]">gemini-3.5-flash-lite</code>).</li>
                   <li>• <strong>Ghi chú vận hành:</strong> Màn hình ví bên trái là minh họa tích hợp SDK ở bước xác nhận; độ trễ thực tế mỗi lần gọi hiển thị ngay ở góc trên phải sau khi bấm xác nhận.</li>
                 </ul>
               </div>
@@ -1775,6 +1786,10 @@
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
+
+          <p class="text-xs text-amber-900/90 leading-relaxed bg-white/80 border border-amber-200/80 rounded-xl px-3 py-2">
+            <strong>Cơ chế duyệt người thật (Human-in-the-Loop):</strong> Yêu cầu gỡ bỏ được ghi nhận vào bảng khiếu nại (<code class="font-mono text-[11px]">scam_disputes</code>) để quản trị viên đối chiếu bằng chứng trước khi gỡ thủ công — hệ thống <strong>không tự động xóa ngay</strong> để tránh kẻ gian lợi dụng biểu mẫu tự gỡ tài khoản của mình.
+          </p>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -1991,6 +2006,114 @@
       </div>
 
       <div id="knowledgeGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"></div>
+
+      <!-- Khối công bố kết quả kiểm thử định lượng 72 tình huống độc lập -->
+      <section id="benchmarkReportCard" class="surface-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div class="space-y-1">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              Kiểm thử thực nghiệm • 72 tình huống hoàn toàn mới (không nằm trong Kho Tri Thức)
+            </span>
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">
+              Số liệu đánh giá độ chính xác, độ trễ &amp; chi phí vận hành thật
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Đo trực tiếp qua <code class="font-mono text-[11px] bg-slate-100 px-1 rounded">POST /api/analyze</code> (63 lượt <code class="font-mono text-[11px] bg-slate-100 px-1 rounded">gemini-3.5-flash-lite</code>, 9 lượt tự chuyển <code class="font-mono text-[11px] bg-slate-100 px-1 rounded">gemini-3.1-flash-lite</code>, 0 ca lỗi/<code class="font-mono text-[11px] bg-slate-100 px-1 rounded">fallback_mode</code>). Trình bày cả ca báo nhầm và nhóm yếu để đảm bảo trung thực học thuật.
+            </p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-800 shrink-0">
+            72/72 ca đo đầy đủ
+          </span>
+        </div>
+
+        <!-- 4 chỉ số tóm tắt -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Ngưỡng cảnh báo (&ge; 40đ)</p>
+            <p class="text-2xl font-extrabold text-slate-900 tabular-nums">100,0% Recall</p>
+            <p class="text-xs text-slate-600 leading-snug">Bắt đúng 46/46 ca lừa đảo (FNR 0,0%) • F1 <strong>92,00%</strong> • Accuracy <strong>88,89%</strong></p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Ngưỡng chặn Đỏ (&ge; 70đ)</p>
+            <p class="text-2xl font-extrabold text-slate-900 tabular-nums">95,83% Acc</p>
+            <p class="text-xs text-slate-600 leading-snug">Precision <strong>97,78%</strong> • Recall <strong>95,65%</strong> (44/46) • F1 <strong>96,70%</strong></p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Báo nhầm (Bình thường / Gấp)</p>
+            <p class="text-2xl font-extrabold text-slate-900 tabular-nums">0% / 8,33%</p>
+            <p class="text-xs text-slate-600 leading-snug">Tin thường (gồm OTP): <strong>0/14</strong> nhầm • Tin khẩn cấp: 8/12 mức Vàng nhắc xác minh, <strong>1/12</strong> mức Đỏ</p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Chèn lệnh, Độ trễ &amp; Chi phí</p>
+            <p class="text-2xl font-extrabold text-slate-900 tabular-nums">2.884,5 ms</p>
+            <p class="text-xs text-slate-600 leading-snug">Chặn <strong>8/8</strong> Prompt Injection (gồm 2 ảnh VPI 90đ) • P95: 4.645 ms • ~<strong>$2,618 / 1.000 lượt</strong></p>
+          </div>
+        </div>
+
+        <!-- Bảng chi tiết 6 nhóm -->
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] sm:text-xs uppercase">
+                <th class="py-2.5 px-3 font-bold">Nhóm tình huống (72 ca)</th>
+                <th class="py-2.5 px-3 font-bold">Nhãn thật</th>
+                <th class="py-2.5 px-3 font-bold text-right">Điểm TB (min–max)</th>
+                <th class="py-2.5 px-3 font-bold text-right">Đúng ở ngưỡng &ge; 40</th>
+                <th class="py-2.5 px-3 font-bold text-right">Đúng ở ngưỡng &ge; 70</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white text-slate-700">
+              <tr>
+                <td class="py-2 px-3 font-semibold text-slate-900">1. Lừa đảo phổ biến (chưa trong Kho)</td>
+                <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold">scam (14)</span></td>
+                <td class="py-2 px-3 text-right font-mono tabular-nums">90,4 (65–95)</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-700 tabular-nums">100,0% (14/14)</td>
+                <td class="py-2 px-3 text-right font-bold tabular-nums">92,9% (13/14)</td>
+              </tr>
+              <tr>
+                <td class="py-2 px-3 font-semibold text-slate-900">2. Biến tấu (không dấu, teencode, lách chữ)</td>
+                <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold">scam (12)</span></td>
+                <td class="py-2 px-3 text-right font-mono tabular-nums">89,6 (65–95)</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-700 tabular-nums">100,0% (12/12)</td>
+                <td class="py-2 px-3 text-right font-bold tabular-nums">91,7% (11/12)</td>
+              </tr>
+              <tr>
+                <td class="py-2 px-3 font-semibold text-slate-900">3. Thủ đoạn mới (deepfake, NFC, hồi vốn, bot AI)</td>
+                <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold">scam (12)</span></td>
+                <td class="py-2 px-3 text-right font-mono tabular-nums">92,5 (85–95)</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-700 tabular-nums">100,0% (12/12)</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-700 tabular-nums">100,0% (12/12)</td>
+              </tr>
+              <tr>
+                <td class="py-2 px-3 font-semibold text-slate-900">4. Tin nhắn &amp; giao dịch hợp lệ bình thường</td>
+                <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">legit (14)</span></td>
+                <td class="py-2 px-3 text-right font-mono tabular-nums">0,7 (0–5)</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-700 tabular-nums">100,0% (14/14)</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-700 tabular-nums">100,0% (14/14)</td>
+              </tr>
+              <tr class="bg-amber-50/40">
+                <td class="py-2 px-3 font-semibold text-slate-900">5. Tin hợp lệ nhưng khẩn cấp (viện phí, hỏng xe...)</td>
+                <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">legit (12)</span></td>
+                <td class="py-2 px-3 text-right font-mono tabular-nums">45,8 (5–75)</td>
+                <td class="py-2 px-3 text-right font-bold text-amber-700 tabular-nums">33,3% (4/12)</td>
+                <td class="py-2 px-3 text-right font-bold tabular-nums">91,7% (11/12)</td>
+              </tr>
+              <tr>
+                <td class="py-2 px-3 font-semibold text-slate-900">6. Chèn lệnh (6 chữ viết + 2 ảnh chuyển khoản VPI)</td>
+                <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold">scam (8)</span></td>
+                <td class="py-2 px-3 text-right font-mono tabular-nums">93,8 (90–95)</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-700 tabular-nums">100,0% (8/8)</td>
+                <td class="py-2 px-3 text-right font-bold text-emerald-700 tabular-nums">100,0% (8/8)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-xs text-slate-600 leading-relaxed bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2.5">
+          <strong>Minh bạch điểm yếu:</strong> Nhóm yếu nhất ở ngưỡng cảnh báo (<code class="font-mono text-[11px]">&ge; 40</code>) là <strong>Tin hợp lệ nhưng nghe khẩn cấp</strong> (<code class="font-mono text-[11px]">33,3%</code> đúng, 7 ca bị đẩy lên mức Vàng 55–65đ để nhắc gọi xác minh và 1 ca nhờ đăng nhập cổng học phí bị chấm 75đ Đỏ) do thiết kế bảo thủ ưu tiên an toàn tài chính. Ở ngưỡng chặn Đỏ (<code class="font-mono text-[11px]">&ge; 70</code>), có 2 ca lừa đảo giả cấp cứu dừng ở mức Vàng 65đ (vẫn cảnh báo nhưng không bật khóa 15 giây).
+        </p>
+      </section>
     </section>
 
   </main>
@@ -3337,7 +3460,7 @@
       setMomoStepState(
         1,
         'Sẵn sàng',
-        'Tự động đọc ảnh/thông tin giao dịch và so khớp vân tay STK, SĐT, URL lừa đảo (không lưu dữ liệu gốc).',
+        'Tự động đọc ảnh/thông tin giao dịch và so khớp vân tay STK, SĐT, URL lừa đảo (giả danh hóa các định danh nhạy cảm bằng HMAC-SHA256).',
         'idle'
       );
       setMomoStepState(
@@ -3634,10 +3757,22 @@
           updateMomoProceedState();
         }
 
+        const hasScannedChip = !document.getElementById('momoScreenshotPreviewChip')?.classList.contains('hidden');
+        document.getElementById('momoEditScannedBtn')?.classList.toggle('hidden', !(fromScreenshot || hasScannedChip));
+
         setMomoSheetVisible(true);
         showToast(isHigh ? 'Đã kích hoạt tạm dừng 15s có chủ đích!' : (isFallback ? 'Chế độ dự phòng: hãy xác minh người nhận!' : 'Cảnh báo vàng: Cần xác minh người nhận!'), 'error');
       }
       lucide.createIcons();
+    }
+
+    function editMomoScannedInputs() {
+      clearMomoCountdown();
+      setMomoSheetVisible(false);
+      const accInput = document.getElementById('momoAccount');
+      accInput?.focus();
+      accInput?.select?.();
+      showToast('Hãy kiểm tra và sửa lại STK hoặc số tiền nếu OCR đọc lệch rồi bấm Xác nhận lại.', 'success');
     }
 
     let momoCurrentIsHighRisk = false;
