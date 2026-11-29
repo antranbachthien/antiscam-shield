@@ -15,33 +15,35 @@ Các nạn nhân của lừa đảo trực tuyến tại Việt Nam thường r�
 
 **AI Anti-Scam Shield** giải quyết bài toán bằng 3 lõi công nghệ:
 
-1. **Lõi 1 — Phát hiện đa phương thức (`POST /api/analyze`):**
-   - Đọc đồng thời **văn bản** (Zalo/SMS/URL/STK), **hình ảnh** (ảnh chụp tin nhắn, biên lai chuyển khoản giả) và **mã QR** giải mã trực tiếp trên server.
-   - Trả về **Điểm rủi ro (0–100)** theo 3 cấp độ màu rõ ràng (**Xanh / Vàng / Đỏ**), **3 "Cờ đỏ"** chỉ thẳng chi tiết bất thường, tự động kích hoạt **Đồng hồ đếm ngược 15 giây chặn hoảng loạn** khi rủi ro cao (`>= 70`) và **Cảnh báo xác minh người thật** riêng cho kịch bản cấp cứu cá nhân.
-2. **Lõi 2 — Giải pháp & Cấp cứu 5 phút vàng (`POST /api/generate-doc`):**
+1. **Lõi 1 — Hybrid Risk Engine (`POST /api/analyze`):**
+   - **Tầng kiểm chứng kỹ thuật xác định (Deterministic Pre-Checks):** Tự động phân tích URL/tên miền (bắt link `.apk`, IP trần, Punycode, giả mạo thương hiệu ngân hàng/ví/VNeID, link rút gọn, đuôi rủi ro, tuổi tên miền qua **RDAP**), soi metadata phần mềm chỉnh sửa ảnh (**EXIF**) & độ lệch nén JPEG (**ELA**), giải mã QR bằng **OpenCV** và đối chiếu dấu vân tay **SHA-256** thực thể nghi vấn.
+   - **Tầng phân tích đa phương thức AI + Giải trình minh bạch:** Phát hiện ảnh mờ/ảnh ghép chữ nhỏ 2 lớp (OpenCV + Gemini Vision), kết hợp **Điểm Kỹ thuật + Điểm Ngữ nghĩa AI** thành **Điểm rủi ro lai (0–100)** kèm khung giải trình chi tiết, **3 Cờ đỏ**, **Đồng hồ đếm ngược 15 giây chặn hoảng loạn** và cảnh báo riêng cho kịch bản cấp cứu cá nhân.
+2. **Lõi 2 — Giải pháp Cấp cứu 5 phút vàng & Mô phỏng Nhúng Ví MoMo (`POST /api/generate-doc` + Tab Mô phỏng SDK):**
    - **Nếu chưa chuyển tiền:** Gợi ý câu trả lời mẫu thoát hội thoại và 2 bước xác minh chính chủ.
-   - **Nếu đã lỡ chuyển tiền / lộ OTP / bấm link:** Cung cấp **Checklist tương tác 5 bước** bảo vệ tài khoản và **tự động bóc tách dữ liệu từ bằng chứng** để soạn ngay **Đơn trình báo Công an** hoặc **Yêu cầu tra soát Ngân hàng** chuẩn hành chính Việt Nam (sao chép hoặc tải file `.txt`).
-3. **Lõi 3 — Vòng lặp AI Tự tiến hóa & Bảo vệ riêng tư (`POST /api/learn`):**
-   - Tự động ẩn danh toàn bộ thông tin cá nhân nhạy cảm (PII Redaction: `[ĐÃ ẨN TÊN]`, `[ĐÃ ẨN SĐT]`, `[ĐÃ ẨN STK]`, `[ĐÃ ẨN CCCD]`), rút trích bản chất thủ đoạn mới và lưu vào Kho Tri Thức Cloud (`Supabase`) để bảo vệ người dùng tiếp theo ngay lập tức.
-   - Tích hợp **Báo cáo AI bỏ sót (False Negative Feedback):** Khi kết quả ở mức Xanh (`< 40`) nhưng người dùng phát hiện đây là chiêu trò tinh vi mới, cho phép mô tả nhanh lý do để AI học ngay mà vẫn ẩn danh PII đầy đủ.
+   - **Nếu đã lỡ chuyển tiền / lộ OTP / bấm link:** Cung cấp **Checklist tương tác 5 bước** bảo vệ tài khoản và **tự động bóc tách dữ liệu từ bằng chứng** để soạn ngay **Đơn trình báo Công an** hoặc **Yêu cầu tra soát Ngân hàng** chuẩn hành chính Việt Nam (sao chép, tải `.txt` hoặc In / Lưu PDF khổ A4).
+   - **Tab Mô phỏng Nhúng Ví (`Mô phỏng Nhúng Ví SDK`):** Giả lập luồng chuyển tiền trực tiếp trong ví điện tử MoMo gọi thật API `/api/analyze` để chặn tạm 15 giây giao dịch rủi ro cao, trong khi cho phép giao dịch sạch đi qua liền mạch kèm bảng Telemetry API & JSON thời gian thực.
+3. **Lõi 3 — Hệ miễn dịch Tự tiến hóa Chống đầu độc & Bảo vệ Riêng tư (`POST /api/learn`):**
+   - **Bảo vệ dữ liệu cá nhân (Privacy by Design):** Tự động ẩn danh PII (`[ĐÃ ẨN TÊN]`, `[ĐÃ ẨN SĐT]`, `[ĐÃ ẨN STK]`, `[ĐÃ ẨN CCCD]`) và chỉ lưu **mã băm một chiều SHA-256** của STK/SĐT/Tên miền nghi vấn vào `scam_entity_hashes` (tuyệt đối không lưu dữ liệu thô).
+   - **Chống đầu độc Kho Tri Thức (Anti-Poisoning):** Giới hạn tần suất IP (Rate Limit), chặn mẫu *Prompt Injection*, tự động phát hiện và gộp báo cáo trùng lặp (`report_count += 1`), đồng thời tách biệt hàng đợi `pending_review` (*Chờ kiểm chứng*) với bộ mẫu `verified` (*Đã kiểm chứng*).
 
 ---
 
 ## 2. Kiến trúc kỹ thuật & Cấu trúc thư mục
 
 - **Backend:** Python 3.12 + FastAPI + Uvicorn (phục vụ API và giao diện trên cùng 1 cổng, không lỗi CORS).
-- **Frontend:** 1 file duy nhất `index.html` (HTML5 + Tailwind CSS CDN + Vanilla JavaScript + Lucide Icons CDN), responsive mượt trên cả máy tính và điện thoại.
-- **AI Core:** Google Gemini API qua SDK `google-genai` (model mặc định `gemini-3.5-flash-lite`, tự động fallback sang `gemini-3.1-flash-lite` khi quá tải, ép trả về JSON có cấu trúc, timeout cứng 25 giây).
-- **Xử lý ảnh & QR trên Windows:** `Pillow` (thu nhỏ cạnh dài tối đa `1024px`, nén JPEG) + `opencv-python-headless` (`cv2.QRCodeDetector()`, không dùng `pyzbar` tránh lỗi thiếu DLL trên Windows).
-- **Database:** Supabase (PostgreSQL) kèm cơ chế **Fallback tự động** về `knowledge_base.json` cục bộ khi chưa cấu hình Supabase.
+- **Frontend:** 1 file duy nhất `index.html` (HTML5 + Tailwind CSS CDN + Vanilla JavaScript + Lucide Icons CDN), gồm 3 Tab (*Kiểm tra & Cấp cứu*, *Mô phỏng Nhúng Ví*, *Kho Tri Thức AI*), nút **A+ Chữ lớn** và nút **Chụp ảnh trực tiếp** trên điện thoại (`capture="environment"`).
+- **AI Core:** Google Gemini API qua SDK `google-genai` (model mặc định `gemini-3.5-flash-lite`, tự động fallback sang `gemini-3.1-flash-lite` khi lỗi HTTP, JSON lỗi hoặc phản hồi rỗng, timeout cứng 30 giây).
+- **Xử lý ảnh, Forensics & QR trên Windows:** `Pillow` (đọc metadata EXIF trước khi xoay/nén, phân tích ELA cho ảnh JPEG, thu nhỏ cạnh dài tối đa `1280px`, nén JPEG) + `opencv-python-headless` (`cv2.QRCodeDetector()` & phương sai Laplacian đánh giá độ nét).
+- **Database:** Supabase (PostgreSQL với 2 bảng `scam_cases` và `scam_entity_hashes`) kèm cơ chế **Fallback tự động** về `knowledge_base.json` và `entity_hashes.json` cục bộ khi chưa cấu hình Supabase.
 
 ```text
 antiscam-shield/
 ├── demo_assets/            # 3 ảnh mẫu cho nút 1-Click Demo (demo_chat.png, demo_bill.png, demo_urgent.png)
-├── app.py                  # Backend FastAPI (API endpoints, xử lý ảnh/QR, gọi Gemini & Supabase, serve index.html)
-├── index.html              # Toàn bộ giao diện Frontend (4 khối Tab 1 + Kho Tri Thức Tab 2)
-├── knowledge_base.json     # 10 thủ đoạn lừa đảo nền tảng tại Việt Nam (seed & fallback cục bộ)
-├── schema.sql              # Câu lệnh SQL tạo bảng scam_cases + nạp 10 dữ liệu mẫu cho Supabase
+├── app.py                  # Backend FastAPI (Hybrid Risk Engine, Anti-Poisoning, SHA-256 Hash Lookup, Gemini & Supabase)
+├── index.html              # Giao diện 3 Tab (Quét & Cấp cứu, Mô phỏng Nhúng Ví SDK, Kho Tri Thức AI)
+├── knowledge_base.json     # 10 thủ đoạn nền tảng chuẩn tại Việt Nam (kèm status & report_count)
+├── entity_hashes.json      # Dữ liệu fallback cục bộ cho 3 mã băm SHA-256 mẫu (không chứa PII thô)
+├── schema.sql              # Câu lệnh SQL tạo bảng scam_cases & scam_entity_hashes + seed dữ liệu cho Supabase
 ├── requirements.txt        # Danh sách thư viện Python
 ├── run_local.bat           # File bấm đúp chạy nhanh ứng dụng trên Windows
 ├── .env                    # Khóa bí mật cục bộ (đã được .gitignore chặn, không đẩy lên Git)
@@ -116,16 +118,16 @@ Nếu đội muốn dùng ảnh chụp màn hình tự thiết kế riêng, ch�
    - **Build Command:** `pip install -r requirements.txt`
    - **Start Command:** `uvicorn app:app --host 0.0.0.0 --port $PORT`
    - **Environment Variables:** Thêm đầy đủ `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `SUPABASE_URL`, `SUPABASE_KEY`.
-3. **Giữ server thức 24/7 (chống ngủ đông Render Free Tier):** Tạo monitor miễn phí trên **UptimeRobot** (chu kỳ 5 phút/lần) trỏ tới endpoint:
-   `https://<ten-mien-cua-ban>/api/health`
-   Endpoint trả về HTTP `200` với JSON `{"status": "ok", "db_mode": "..."}`.
+3. **Giữ server thức 24/7 (chống ngủ đông Render Free Tier):**
+   - Tạo monitor miễn phí loại **HTTP(s)** trên [UptimeRobot](https://uptimerobot.com) trỏ tới: `https://ai-antiscam-shield.onrender.com/api/health`
+   - Đặt **Monitoring Interval = `5 minutes`**. Endpoint trả về HTTP `200` với JSON `{"status": "ok", "db_mode": "supabase"}` giúp instance Render không bị ngủ đông sau 15 phút không truy cập.
 
 ---
 
 ## 7. Khai báo công nghệ, tài sản có sẵn, thư viện mã nguồn mở & công cụ AI
 
 ### Tài sản có sẵn (Pre-existing Assets)
-- **Bộ dữ liệu 10 thủ đoạn lừa đảo nền tảng tại Việt Nam (`knowledge_base.json` & `schema.sql`):** Dữ liệu tổng hợp do đội biên soạn dựa trên các kịch bản lừa đảo trực tuyến phổ biến (giả danh Công an/VNeID, tuyển CTV, giả người thân cấp cứu, fake bill, mã QR độc hại, giả ngân hàng, giả shipper, đầu tư crypto, lừa đảo tình cảm, giả điện lực/thuế).
+- **Bộ dữ liệu 10 thủ đoạn nền tảng & 3 mã băm SHA-256 mẫu (`knowledge_base.json`, `entity_hashes.json` & `schema.sql`):** Dữ liệu tổng hợp do đội biên soạn dựa trên các kịch bản lừa đảo trực tuyến phổ biến (giả danh Công an/VNeID, tuyển CTV, giả người thân cấp cứu, fake bill, mã QR độc hại, giả ngân hàng, giả shipper, đầu tư crypto, lừa đảo tình cảm, giả điện lực/thuế) kèm 3 dấu vân tay băm SHA-256 mẫu không chứa PII thật phục vụ mô phỏng đối chiếu cộng đồng.
 - **3 ảnh minh họa 1-Click Demo (`demo_assets/demo_chat.png`, `demo_bill.png`, `demo_urgent.png`):** Tài sản đồ họa do đội tự tạo sinh bằng Python (`Pillow` + `OpenCV QRCodeEncoder`) phục vụ kiểm thử trực quan; không sử dụng ảnh chụp thật của cá nhân hay tài sản có bản quyền bên thứ ba.
 - **Bộ chữ & Biểu tượng giao diện:** Phông chữ `Be Vietnam Pro` (Google Fonts — giấy phép mở SIL Open Font License 1.1) và bộ biểu tượng `Lucide Icons` (giấy phép ISC).
 - **Cam kết bản quyền:** Dự án không sử dụng mã nguồn sao chép hay tài sản thương mại vi phạm bản quyền.

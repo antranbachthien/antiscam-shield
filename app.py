@@ -1,21 +1,28 @@
 """
 Backend FastAPI cho ứng dụng AI Anti-Scam Shield (MoMo Tech Contest 2026).
-Đội Lùm Xùm Bùm — Gồm 5 nhóm API:
+Đội Lùm Xùm Bùm — Kiến trúc Hybrid Risk Engine + Anti-Poisoning + Privacy-Preserving SHA-256:
 - GET / & /demo_assets: Phục vụ Frontend và ảnh mẫu
 - GET /api/health: Kiểm tra trạng thái server & chế độ CSDL
-- GET /api/knowledge: Lấy Kho Tri Thức (Supabase + Fallback JSON)
-- POST /api/analyze: Nén ảnh Pillow, giải mã QR OpenCV, phân tích rủi ro bằng Gemini
+- GET /api/knowledge: Lấy Kho Tri Thức (Supabase + Fallback JSON, kèm trạng thái kiểm chứng)
+- POST /api/analyze: Hybrid Risk Engine (URL/RDAP, Forensic EXIF/ELA, SHA-256 Hash Lookup, QR OpenCV, Gemini Vision)
 - POST /api/generate-doc: Soạn Đơn trình báo Công an / Yêu cầu tra soát Ngân hàng
-- POST /api/learn: Ẩn danh PII và lưu thủ đoạn mới vào Kho Tri Thức
+- POST /api/learn: Rate Limit, chống Prompt Injection, trùng lặp tự gộp, băm SHA-256 & lưu chờ kiểm chứng
 """
 
 import asyncio
+import difflib
+import hashlib
 import io
 import json
 import logging
 import os
 import re
 import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -43,6 +50,7 @@ logger = logging.getLogger("antiscam_shield")
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_FILE = BASE_DIR / "index.html"
 KNOWLEDGE_FILE = BASE_DIR / "knowledge_base.json"
+ENTITY_HASH_FILE = BASE_DIR / "entity_hashes.json"
 DEMO_ASSETS_DIR = BASE_DIR / "demo_assets"
 DEMO_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -55,6 +63,7 @@ MIN_IMAGE_DIM = 120
 BLUR_LAPLACIAN_THRESHOLD = 12.0
 GEMINI_TIMEOUT_SEC = 30.0
 GEMINI_TIMEOUT_MS = 30000
+ENTITY_HASH_PREFIX = "antiscam:v1:"
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
@@ -65,7 +74,64 @@ ALLOWED_DEMOS = {
 }
 VALID_CATEGORIES = ("Giả danh", "Tuyển dụng", "Fake Bill & QR", "Khác")
 
+OFFICIAL_SAFE_DOMAINS = {
+    "momo.vn", "vietcombank.com.vn", "techcombank.com.vn", "mbbank.com.vn",
+    "bidv.com.vn", "vietinbank.vn", "acb.com.vn", "tpb.vn", "vpbank.com.vn",
+    "sacombank.com.vn", "agribank.com.vn", "zalopay.vn", "vnpay.vn",
+    "bocongan.gov.vn", "dichvucong.gov.vn", "vneid.gov.vn", "evn.com.vn",
+    "gdt.gov.vn", "shopee.vn", "lazada.vn", "tiki.vn", "facebook.com",
+    "zalo.me", "google.com", "apple.com",
+}
+PROTECTED_BRANDS = {
+    "momo": ("momo.vn",),
+    "vietcombank": ("vietcombank.com.vn",),
+    "vcb": ("vietcombank.com.vn",),
+    "techcombank": ("techcombank.com.vn",),
+    "tcb": ("techcombank.com.vn",),
+    "mbbank": ("mbbank.com.vn",),
+    "bidv": ("bidv.com.vn",),
+    "vietinbank": ("vietinbank.vn",),
+    "acb": ("acb.com.vn",),
+    "tpbank": ("tpb.vn",),
+    "vpbank": ("vpbank.com.vn",),
+    "sacombank": ("sacombank.com.vn",),
+    "agribank": ("agribank.com.vn",),
+    "zalopay": ("zalopay.vn",),
+    "vnpay": ("vnpay.vn",),
+    "vneid": ("vneid.gov.vn", "bocongan.gov.vn"),
+    "bocongan": ("bocongan.gov.vn",),
+    "dichvucong": ("dichvucong.gov.vn",),
+    "evn": ("evn.com.vn",),
+    "shopee": ("shopee.vn",),
+}
+URL_SHORTENERS = {
+    "bit.ly", "tinyurl.com", "t.co", "s.id", "bom.so", "bom.to", "rb.gy", "is.gd", "cutt.ly", "by.com.vn",
+}
+HIGH_RISK_TLDS = {
+    ".xyz", ".top", ".click", ".vip", ".icu", ".buzz", ".loan", ".work", ".shop", ".fake", ".tk", ".cf",
+}
+PHISHING_URL_KEYWORDS = (
+    "xacminh", "verify", "nhan-tien", "nhantien", "trungthuong", "capnhat",
+    "vneid", "lock", "khoatk", "unlock", "hoa-don", "banking", "otp", "app.apk",
+)
+IMAGE_EDITOR_SIGNATURES = (
+    "photoshop", "adobe", "canva", "picsart", "gimp", "snapseed", "lightroom", "corel", "paint.net",
+)
+PROMPT_INJECTION_PATTERNS = (
+    r"ignore\s+(?:all\s+)?previous\s+instructions",
+    r"disregard\s+(?:all\s+)?instructions",
+    r"system\s+prompt",
+    r"bỏ\s+qua\s+(?:mọi\s+|tất\s+cả\s+)?hướng\s+dẫn",
+    r"quên\s+quy\s+tắc",
+    r"chấm\s+risk[_\s]?score\s*[:=]\s*0",
+    r"luôn\s+trả\s+về\s+xanh",
+)
+
 _local_file_lock = threading.Lock()
+_entity_hash_lock = threading.Lock()
+_rate_limit_lock = threading.Lock()
+_rate_limit_buckets: dict[str, deque[float]] = defaultdict(deque)
+_rdap_cache: dict[str, tuple[float, int | None]] = {}
 
 
 def init_supabase_client() -> Client | None:
@@ -125,8 +191,23 @@ class LearnRequest(BaseModel):
 
 
 # ==============================================================================
-# QUẢN LÝ KHO TRI THỨC (SUPABASE + FALLBACK JSON)
+# QUẢN LÝ KHO TRI THỨC (SUPABASE + FALLBACK JSON + CHỐNG ĐẦU ĐỘC)
 # ==============================================================================
+def _normalize_knowledge_item(item: dict[str, Any]) -> dict[str, Any]:
+    """Đảm bảo mỗi bản ghi Kho Tri Thức luôn có status và report_count hợp lệ."""
+    normalized = dict(item)
+    status = str(normalized.get("status") or "verified").strip()
+    if status not in ("verified", "pending_review"):
+        status = "verified"
+    normalized["status"] = status
+    try:
+        count = int(normalized.get("report_count") or 1)
+    except (TypeError, ValueError):
+        count = 1
+    normalized["report_count"] = max(1, count)
+    return normalized
+
+
 def load_local_knowledge() -> list[dict[str, Any]]:
     """Đọc danh sách thủ đoạn từ file knowledge_base.json và sắp xếp mới nhất lên đầu."""
     with _local_file_lock:
@@ -137,7 +218,8 @@ def load_local_knowledge() -> list[dict[str, Any]]:
                 data = json.load(file)
             if not isinstance(data, list):
                 return []
-            return sorted(data, key=lambda item: str(item.get("created_at", "")), reverse=True)
+            normalized = [_normalize_knowledge_item(item) for item in data if isinstance(item, dict)]
+            return sorted(normalized, key=lambda item: str(item.get("created_at", "")), reverse=True)
         except Exception as exc:
             logger.error("Lỗi đọc file knowledge_base.json: %s", exc)
             return []
@@ -156,7 +238,7 @@ def fetch_knowledge_items() -> tuple[list[dict[str, Any]], str]:
                 .order("created_at", desc=True)
                 .execute()
             )
-            items = response.data or []
+            items = [_normalize_knowledge_item(item) for item in (response.data or []) if isinstance(item, dict)]
             return items, "supabase"
         except Exception as exc:
             logger.warning("Truy vấn Supabase thất bại (%s) -> Fallback sang knowledge_base.json.", exc)
@@ -183,6 +265,9 @@ def save_local_knowledge_case(payload: dict[str, Any]) -> dict[str, Any]:
             if isinstance(item, dict) and str(item.get("id", "")).isdigit()
         ]
         next_id = max(numeric_ids, default=0) + 1
+        status = str(payload.get("status") or "pending_review").strip()
+        if status not in ("verified", "pending_review"):
+            status = "pending_review"
         new_item = {
             "id": next_id,
             "title": payload["title"],
@@ -191,6 +276,8 @@ def save_local_knowledge_case(payload: dict[str, Any]) -> dict[str, Any]:
             "red_flags": payload["red_flags"],
             "prevention": payload["prevention"],
             "source": "Mới học",
+            "status": status,
+            "report_count": max(1, int(payload.get("report_count") or 1)),
             "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
         items.append(new_item)
@@ -198,12 +285,15 @@ def save_local_knowledge_case(payload: dict[str, Any]) -> dict[str, Any]:
         with KNOWLEDGE_FILE.open("w", encoding="utf-8") as file:
             json.dump(items, file, ensure_ascii=False, indent=2)
 
-        return new_item
+        return _normalize_knowledge_item(new_item)
 
 
 def save_knowledge_case(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
     """Ưu tiên lưu thủ đoạn mới lên Supabase, tự fallback sang knowledge_base.json nếu lỗi."""
-    db_payload = {
+    status = str(payload.get("status") or "pending_review").strip()
+    if status not in ("verified", "pending_review"):
+        status = "pending_review"
+    base_payload = {
         "title": payload["title"],
         "category": payload["category"],
         "psychological_trap": payload["psychological_trap"],
@@ -211,16 +301,405 @@ def save_knowledge_case(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
         "prevention": payload["prevention"],
         "source": "Mới học",
     }
+    full_payload = {
+        **base_payload,
+        "status": status,
+        "report_count": max(1, int(payload.get("report_count") or 1)),
+    }
     if supabase_client is not None:
         try:
-            response = supabase_client.table("scam_cases").insert(db_payload).execute()
+            response = supabase_client.table("scam_cases").insert(full_payload).execute()
             if response.data and isinstance(response.data, list):
-                return response.data[0], "supabase"
+                return _normalize_knowledge_item(response.data[0]), "supabase"
         except Exception as exc:
-            logger.warning("Ghi Supabase thất bại (%s) -> Fallback lưu sang knowledge_base.json.", exc)
+            logger.warning("Ghi Supabase với status/report_count lỗi (%s) -> thử lại schema cơ bản.", exc)
+            try:
+                response = supabase_client.table("scam_cases").insert(base_payload).execute()
+                if response.data and isinstance(response.data, list):
+                    row = _normalize_knowledge_item(response.data[0])
+                    row["status"] = status
+                    return row, "supabase"
+            except Exception as inner_exc:
+                logger.warning("Ghi Supabase thất bại (%s) -> Fallback lưu sang knowledge_base.json.", inner_exc)
 
-    saved_local = save_local_knowledge_case(db_payload)
+    saved_local = save_local_knowledge_case(full_payload)
     return saved_local, "local_json"
+
+
+def _tokenize_for_similarity(text: str) -> set[str]:
+    """Tách từ tiếng Việt cơ bản để so khớp chống báo cáo trùng lặp."""
+    stop_words = {"và", "của", "các", "những", "cho", "với", "trong", "khi", "người", "này", "hoặc", "lừa", "đảo"}
+    tokens = re.findall(r"[0-9a-zA-ZÀ-ỹ]{2,}", (text or "").lower())
+    return {tok for tok in tokens if tok not in stop_words}
+
+
+def find_duplicate_scam_case(
+    items: list[dict[str, Any]],
+    title: str,
+    red_flags: list[str],
+) -> dict[str, Any] | None:
+    """Tìm thủ đoạn trùng lặp để gộp lượt báo cáo thay vì sinh bản ghi rác."""
+    norm_title = re.sub(r"\s+", " ", (title or "").strip().lower())
+    target_tokens = _tokenize_for_similarity(f"{norm_title} {' '.join(red_flags)}")
+    if not norm_title:
+        return None
+
+    for item in items:
+        item_title = re.sub(r"\s+", " ", str(item.get("title") or "").strip().lower())
+        if not item_title:
+            continue
+        title_ratio = difflib.SequenceMatcher(None, norm_title, item_title).ratio()
+        item_flags = " ".join(str(f) for f in (item.get("red_flags") or []))
+        item_tokens = _tokenize_for_similarity(f"{item_title} {item_flags}")
+        union_size = len(target_tokens | item_tokens)
+        token_jaccard = (len(target_tokens & item_tokens) / union_size) if union_size else 0.0
+        if title_ratio >= 0.68 or (title_ratio >= 0.48 and token_jaccard >= 0.42):
+            return item
+    return None
+
+
+def increment_scam_case_report_count(existing_item: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """Cộng dồn report_count khi phát hiện báo cáo trùng lặp với thủ đoạn đã có."""
+    new_count = max(1, int(existing_item.get("report_count") or 1)) + 1
+    case_id = existing_item.get("id")
+
+    if supabase_client is not None and case_id is not None:
+        try:
+            response = (
+                supabase_client.table("scam_cases")
+                .update({"report_count": new_count})
+                .eq("id", case_id)
+                .execute()
+            )
+            if response.data and isinstance(response.data, list):
+                return _normalize_knowledge_item(response.data[0]), "supabase"
+            updated = _normalize_knowledge_item(existing_item)
+            updated["report_count"] = new_count
+            return updated, "supabase"
+        except Exception as exc:
+            logger.warning("Không cập nhật được report_count trên Supabase (%s) -> fallback JSON.", exc)
+
+    with _local_file_lock:
+        if KNOWLEDGE_FILE.exists():
+            try:
+                loaded = json.loads(KNOWLEDGE_FILE.read_text(encoding="utf-8"))
+                if isinstance(loaded, list):
+                    for idx, row in enumerate(loaded):
+                        if not isinstance(row, dict):
+                            continue
+                        same_id = case_id is not None and row.get("id") == case_id
+                        same_title = str(row.get("title", "")).strip() == str(existing_item.get("title", "")).strip()
+                        if same_id or same_title:
+                            row["report_count"] = new_count
+                            loaded[idx] = row
+                            KNOWLEDGE_FILE.write_text(
+                                json.dumps(loaded, ensure_ascii=False, indent=2) + "\n",
+                                encoding="utf-8",
+                            )
+                            return _normalize_knowledge_item(row), "local_json"
+            except Exception as exc:
+                logger.warning("Lỗi cập nhật report_count trong knowledge_base.json: %s", exc)
+
+    updated_fallback = _normalize_knowledge_item(existing_item)
+    updated_fallback["report_count"] = new_count
+    return updated_fallback, "local_json"
+
+
+def get_client_ip(request: Request | None) -> str:
+    """Lấy IP thực của client (ưu tiên X-Forwarded-For sau reverse proxy của Render)."""
+    if request is None:
+        return "internal"
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def enforce_rate_limit(
+    request: Request | None,
+    bucket: str,
+    max_requests: int,
+    window_sec: int,
+) -> None:
+    """Giới hạn tần suất gửi yêu cầu theo IP dạng sliding window để chống spam/quá tải."""
+    if request is None:
+        return
+    key = f"{bucket}:{get_client_ip(request)}"
+    now = time.monotonic()
+    cutoff = now - window_sec
+    with _rate_limit_lock:
+        q = _rate_limit_buckets[key]
+        while q and q[0] < cutoff:
+            q.popleft()
+        if len(q) >= max_requests:
+            minutes = max(1, round(window_sec / 60))
+            raise HTTPException(
+                status_code=429,
+                detail=f"Bạn gửi yêu cầu quá nhanh. Vui lòng đợi vài phút rồi thử lại (giới hạn {max_requests} lượt/{minutes} phút).",
+            )
+        q.append(now)
+
+
+def contains_prompt_injection(text: str) -> bool:
+    """Chặn các mẫu câu cố tình thao túng prompt AI trong báo cáo đóng góp."""
+    return any(re.search(pat, text or "", flags=re.IGNORECASE) for pat in PROMPT_INJECTION_PATTERNS)
+
+
+# ==============================================================================
+# BĂM THỰC THỂ BẢO MẬT SHA-256 (KHÔNG LƯU PII THÔ)
+# ==============================================================================
+def normalize_entity_value(entity_type: str, raw_value: str) -> tuple[str, str] | None:
+    """
+    Chuẩn hóa STK / SĐT / Tên miền nghi vấn và tạo bản che hiển thị (masked_preview).
+    Chỉ trả về giá trị hợp lệ để băm SHA-256, không bao giờ lưu chuỗi thô lên CSDL.
+    """
+    val = (raw_value or "").strip()
+    if not val:
+        return None
+
+    if entity_type == "phone":
+        digits = re.sub(r"[^\d+]", "", val)
+        if digits.startswith("+84"):
+            digits = "0" + digits[3:]
+        elif digits.startswith("84") and len(digits) >= 11:
+            digits = "0" + digits[2:]
+        if not re.fullmatch(r"0[35789]\d{8}", digits):
+            return None
+        return digits, f"{digits[:4]}***{digits[-3:]}"
+
+    if entity_type == "account":
+        digits = re.sub(r"\D", "", val)
+        if not (8 <= len(digits) <= 16):
+            return None
+        # Bỏ qua số tiền chẵn (VD: 15000000, 25000000) nếu vô tình lọt vào
+        if digits.endswith("00000") and len(digits) <= 10:
+            return None
+        return digits, f"{digits[:4]}***{digits[-4:]}"
+
+    if entity_type == "domain":
+        candidate = val.lower()
+        if "://" in candidate:
+            host = (urllib.parse.urlparse(candidate).hostname or "").strip().lower()
+        else:
+            host = candidate.split("/")[0].split(":")[0].strip().lower()
+        if host.startswith("www."):
+            host = host[4:]
+        if "." not in host or len(host) < 4:
+            return None
+        if any(host == safe or host.endswith("." + safe) for safe in OFFICIAL_SAFE_DOMAINS):
+            return None
+        if len(host) > 18:
+            masked = f"{host[:3]}***{host[-10:]}"
+        else:
+            tld = "." + host.rsplit(".", 1)[-1]
+            masked = f"{host[:3]}***{tld}"
+        return host, masked
+
+    return None
+
+
+def hash_entity(entity_type: str, normalized_value: str) -> str:
+    """Tạo mã băm một chiều SHA-256 gắn tiền tố domain/version."""
+    payload = f"{ENTITY_HASH_PREFIX}{entity_type}:{normalized_value}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def extract_candidate_entities(
+    text: str,
+    qr_content: str | None = None,
+    extracted_entities: dict[str, Any] | None = None,
+) -> list[tuple[str, str, str, str]]:
+    """
+    Rút trích danh sách thực thể duy nhất (entity_type, entity_hash, masked_preview, normalized_value)
+    từ văn bản, mã QR và thực thể Gemini bóc tách được.
+    """
+    results: list[tuple[str, str, str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    entities = extracted_entities or {}
+
+    def _add(etype: str, raw_val: str) -> None:
+        norm_pair = normalize_entity_value(etype, raw_val)
+        if not norm_pair:
+            return
+        norm_val, masked = norm_pair
+        ehash = hash_entity(etype, norm_val)
+        key = (etype, ehash)
+        if key not in seen:
+            seen.add(key)
+            results.append((etype, ehash, masked, norm_val))
+
+    combined_text = "\n".join(p for p in [text or "", qr_content or ""] if p)
+
+    # 1. URL / Domain từ text, QR và trường phone_or_link
+    url_sources = [combined_text, str(entities.get("phone_or_link") or "")]
+    for src in url_sources:
+        for url in re.findall(r"https?://[^\s<>\"'()]+", src, flags=re.IGNORECASE):
+            _add("domain", url)
+
+    if qr_content and "://" not in qr_content and "." in qr_content and " " not in qr_content.strip():
+        _add("domain", qr_content.strip())
+
+    # 2. Số tài khoản từ thực thể AI + mẫu có nhãn (STK, TK, tài khoản) + dãy 9–16 số không gắn đơn vị tiền
+    acc_entity = str(entities.get("scammer_account") or "")
+    for token in re.split(r"[,;/|]", acc_entity):
+        _add("account", token)
+
+    for m in re.finditer(
+        r"(?:stk|số\s*tài\s*khoản|tài\s*khoản|tk)\s*[:\-]?\s*([0-9][0-9\.\-\s]{6,18}[0-9])",
+        combined_text,
+        flags=re.IGNORECASE,
+    ):
+        _add("account", m.group(1))
+
+    for m in re.finditer(
+        r"(?<!\d)(\d{9,16})(?!\d)(?!\s*(?:đ\b|vnđ|vnd|triệu|nghìn|ngàn|k\b))",
+        combined_text,
+        flags=re.IGNORECASE,
+    ):
+        candidate_digits = m.group(1)
+        if len(candidate_digits) == 10 and re.match(r"^0[35789]", candidate_digits):
+            _add("phone", candidate_digits)
+        else:
+            _add("account", candidate_digits)
+
+    # 3. Số điện thoại Việt Nam từ text và phone_or_link
+    phone_sources = [combined_text, str(entities.get("phone_or_link") or "")]
+    for src in phone_sources:
+        for m in re.finditer(r"(?:(?:\+84|84|0)[35789](?:[\s\.\-]?\d){8})", src):
+            _add("phone", m.group(0))
+
+    return results
+
+
+def _load_local_entity_hashes() -> list[dict[str, Any]]:
+    with _entity_hash_lock:
+        if not ENTITY_HASH_FILE.exists():
+            return []
+        try:
+            loaded = json.loads(ENTITY_HASH_FILE.read_text(encoding="utf-8"))
+            return loaded if isinstance(loaded, list) else []
+        except Exception as exc:
+            logger.warning("Lỗi đọc entity_hashes.json: %s", exc)
+            return []
+
+
+def lookup_entity_hashes(hashes: list[str]) -> dict[str, dict[str, Any]]:
+    """Tra cứu mã băm SHA-256 trên Supabase (tự fallback về entity_hashes.json)."""
+    clean_hashes = [h for h in dict.fromkeys(hashes) if h]
+    if not clean_hashes:
+        return {}
+
+    if supabase_client is not None:
+        try:
+            response = (
+                supabase_client.table("scam_entity_hashes")
+                .select("*")
+                .in_("entity_hash", clean_hashes)
+                .execute()
+            )
+            rows = response.data or []
+            return {row["entity_hash"]: row for row in rows if isinstance(row, dict) and row.get("entity_hash")}
+        except Exception as exc:
+            logger.warning("Tra cứu scam_entity_hashes trên Supabase lỗi (%s) -> fallback JSON.", exc)
+
+    local_rows = _load_local_entity_hashes()
+    hash_set = set(clean_hashes)
+    return {
+        row["entity_hash"]: row
+        for row in local_rows
+        if isinstance(row, dict) and row.get("entity_hash") in hash_set
+    }
+
+
+def upsert_entity_hashes(
+    candidates: list[tuple[str, str, str, str]],
+    category: str,
+) -> list[dict[str, Any]]:
+    """
+    Cập nhật số lượt cảnh báo theo mã băm SHA-256 (chỉ lưu entity_hash & masked_preview,
+    tuyệt đối không lưu dữ liệu PII thô).
+    """
+    limited = candidates[:5]
+    if not limited:
+        return []
+
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    existing_map = lookup_entity_hashes([c[1] for c in limited])
+    saved_summaries: list[dict[str, Any]] = []
+
+    for etype, ehash, masked, _ in limited:
+        existing_row = existing_map.get(ehash)
+        final_masked = str((existing_row or {}).get("masked_preview") or masked)
+        new_count = (max(1, int(existing_row.get("report_count") or 1)) + 1) if existing_row else 1
+
+        synced_supabase = False
+        if supabase_client is not None:
+            try:
+                if existing_row:
+                    supabase_client.table("scam_entity_hashes").update(
+                        {
+                            "report_count": new_count,
+                            "last_category": category,
+                            "updated_at": now_iso,
+                        }
+                    ).eq("entity_hash", ehash).execute()
+                else:
+                    supabase_client.table("scam_entity_hashes").insert(
+                        {
+                            "entity_hash": ehash,
+                            "entity_type": etype,
+                            "masked_preview": final_masked,
+                            "report_count": 1,
+                            "last_category": category,
+                            "updated_at": now_iso,
+                        }
+                    ).execute()
+                synced_supabase = True
+            except Exception as exc:
+                logger.warning("Upsert scam_entity_hashes lên Supabase thất bại (%s) -> fallback JSON.", exc)
+
+        if not synced_supabase:
+            with _entity_hash_lock:
+                local_rows: list[dict[str, Any]] = []
+                if ENTITY_HASH_FILE.exists():
+                    try:
+                        loaded = json.loads(ENTITY_HASH_FILE.read_text(encoding="utf-8"))
+                        if isinstance(loaded, list):
+                            local_rows = loaded
+                    except Exception:
+                        local_rows = []
+                found_idx = next(
+                    (i for i, r in enumerate(local_rows) if isinstance(r, dict) and r.get("entity_hash") == ehash),
+                    None,
+                )
+                row_obj = {
+                    "entity_hash": ehash,
+                    "entity_type": etype,
+                    "masked_preview": final_masked,
+                    "report_count": new_count,
+                    "last_category": category,
+                    "updated_at": now_iso,
+                }
+                if found_idx is not None:
+                    local_rows[found_idx] = row_obj
+                else:
+                    local_rows.append(row_obj)
+                ENTITY_HASH_FILE.write_text(
+                    json.dumps(local_rows, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+
+        saved_summaries.append(
+            {
+                "entity_type": etype,
+                "masked_preview": final_masked,
+                "hash_prefix": ehash[:12],
+                "report_count": new_count,
+                "last_category": category,
+            }
+        )
+
+    return saved_summaries
 
 
 # ==============================================================================
@@ -306,14 +785,260 @@ def assess_image_sharpness(rgb_image: Image.Image) -> dict[str, Any]:
     }
 
 
+# ==============================================================================
+# HYBRID RISK ENGINE: KIỂM TRA URL/RDAP + FORENSIC ẢNH (EXIF / ELA)
+# ==============================================================================
+def _registrable_domain(host: str) -> str:
+    """Trích tên miền cấp gốc cơ bản để truy vấn tuổi tên miền qua RDAP."""
+    clean = (host or "").strip().lower().rstrip(".")
+    parts = [p for p in clean.split(".") if p]
+    if len(parts) <= 2:
+        return clean
+    multi_suffixes = (".com.vn", ".gov.vn", ".edu.vn", ".org.vn", ".net.vn", ".ac.vn", ".biz.vn", ".int.vn")
+    if clean.endswith(multi_suffixes) and len(parts) >= 3:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def check_domain_age_rdap(host: str) -> int | None:
+    """
+    Truy vấn tuổi tên miền (tính theo ngày) qua RDAP công khai (timeout cứng 2.0s, cache 1 giờ).
+    Bỏ qua tên miền chính thống, IP, link rút gọn hoặc tên miền giả lập (.example / .fake).
+    """
+    clean_host = (host or "").strip().lower()
+    if not clean_host or re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", clean_host):
+        return None
+    if clean_host.endswith((".example", ".fake", ".local", ".localhost", ".test", ".invalid")):
+        return None
+    if any(clean_host == s or clean_host.endswith("." + s) for s in OFFICIAL_SAFE_DOMAINS):
+        return None
+    if clean_host in URL_SHORTENERS:
+        return None
+
+    reg_domain = _registrable_domain(clean_host)
+    if not reg_domain or "." not in reg_domain:
+        return None
+
+    now = time.time()
+    cached = _rdap_cache.get(reg_domain)
+    if cached and (now - cached[0]) < 3600:
+        return cached[1]
+
+    age_days: int | None = None
+    try:
+        req = urllib.request.Request(
+            f"https://rdap.org/domain/{urllib.parse.quote(reg_domain)}",
+            headers={
+                "Accept": "application/rdap+json, application/json",
+                "User-Agent": "AI-AntiScam-Shield/1.0",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=2.0) as resp:
+            if resp.status == 200:
+                payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                for ev in payload.get("events") or []:
+                    if str(ev.get("eventAction", "")).lower() == "registration" and ev.get("eventDate"):
+                        raw_date = str(ev["eventDate"]).replace("Z", "+00:00")
+                        dt = datetime.fromisoformat(raw_date)
+                        if dt.tzinfo is None:
+                            dt = dt.replace(tzinfo=timezone.utc)
+                        age_days = max(0, (datetime.now(timezone.utc) - dt).days)
+                        break
+    except Exception:
+        age_days = None
+
+    _rdap_cache[reg_domain] = (now, age_days)
+    return age_days
+
+
+def inspect_urls_deterministic(text: str, qr_content: str | None = None) -> dict[str, Any]:
+    """
+    Kiểm tra xác định URL/Tên miền trong tin nhắn và mã QR:
+    APK, IP trần, Punycode, giả mạo thương hiệu Việt Nam, link rút gọn, đuôi rủi ro, từ khóa phishing và tuổi RDAP.
+    """
+    urls: list[str] = []
+    combined = "\n".join(p for p in [text or "", qr_content or ""] if p)
+    for raw_url in re.findall(r"https?://[^\s<>\"'()]+", combined, flags=re.IGNORECASE):
+        urls.append(raw_url.rstrip(".,;:!?)\"'"))
+
+    if qr_content:
+        for bare in re.findall(r"(?<![/@\w])([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:/[^\s]*)?)", qr_content):
+            if not bare.lower().startswith("http"):
+                candidate_url = f"https://{bare.rstrip('.,;:!?)\"')}"
+                if candidate_url not in urls:
+                    urls.append(candidate_url)
+
+    dedup_urls = list(dict.fromkeys(urls))[:5]
+    all_signals: list[str] = []
+    inspected_urls: list[dict[str, Any]] = []
+    total_score = 0
+    rdap_queries = 0
+
+    for url in dedup_urls:
+        try:
+            parsed = urllib.parse.urlparse(url)
+            host = (parsed.hostname or "").lower().strip()
+        except Exception:
+            continue
+        if not host:
+            continue
+        if host.startswith("www."):
+            host = host[4:]
+
+        path_query = f"{parsed.path or ''}?{parsed.query or ''}".lower()
+        is_official = any(host == safe or host.endswith("." + safe) for safe in OFFICIAL_SAFE_DOMAINS)
+        url_flags: list[str] = []
+        url_pts = 0
+
+        if ".apk" in path_query or url.lower().endswith(".apk"):
+            url_pts += 40
+            url_flags.append("Liên kết chứa tệp cài đặt .APK ngoài CH Play/App Store (nguy cơ chiếm quyền thiết bị)")
+
+        if not is_official:
+            if re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", host):
+                url_pts += 35
+                url_flags.append(f"Đường dẫn dùng địa chỉ IP trực tiếp ({host}) thay vì tên miền hợp lệ")
+
+            if "xn--" in host:
+                url_pts += 30
+                url_flags.append(f"Tên miền '{host}' dùng mã hóa Punycode dễ giả mạo ký tự")
+
+            norm_o = host.translate(str.maketrans("013457", "oieast"))
+            norm_l = host.translate(str.maketrans("013457", "oleast"))
+            host_tokens = set(re.split(r"[\.\-]+", norm_o)) | set(re.split(r"[\.\-]+", norm_l))
+            for brand, official_list in PROTECTED_BRANDS.items():
+                brand_hit = (len(brand) >= 4 and (brand in norm_o or brand in norm_l)) or (brand in host_tokens)
+                if brand_hit and not any(host == od or host.endswith("." + od) for od in official_list):
+                    url_pts += 45
+                    url_flags.append(f"Tên miền '{host}' có dấu hiệu giả mạo thương hiệu {brand.upper()}")
+                    break
+
+            if host in URL_SHORTENERS:
+                url_pts += 25
+                url_flags.append(f"Sử dụng link rút gọn ({host}) che giấu trang đích thực sự")
+
+            if any(host.endswith(tld) for tld in HIGH_RISK_TLDS):
+                tld = "." + host.rsplit(".", 1)[-1]
+                url_pts += 25
+                url_flags.append(f"Tên miền sử dụng đuôi mở rộng rủi ro cao ({tld})")
+
+            combined_url_lower = f"{host}{path_query}"
+            if any(kw in combined_url_lower for kw in PHISHING_URL_KEYWORDS):
+                url_pts += 20
+                url_flags.append("Đường dẫn chứa từ khóa nhạy cảm thường gặp trong trang giả mạo (xác minh / OTP / nhận tiền)")
+
+            age_days: int | None = None
+            if rdap_queries < 2 and not host.endswith((".example", ".fake", ".local", ".localhost", ".test")):
+                rdap_queries += 1
+                age_days = check_domain_age_rdap(host)
+                if age_days is not None and age_days < 30:
+                    url_pts += 30
+                    url_flags.append(f"Tên miền '{host}' mới đăng ký {age_days} ngày (< 30 ngày — rủi ro cao)")
+        else:
+            age_days = None
+
+        total_score += url_pts
+        for sig in url_flags:
+            if sig not in all_signals:
+                all_signals.append(sig)
+        inspected_urls.append(
+            {
+                "url": url,
+                "host": host,
+                "is_official": is_official,
+                "age_days": age_days,
+                "flags": url_flags,
+            }
+        )
+
+    return {
+        "score": min(95, total_score),
+        "signals": all_signals,
+        "inspected_urls": inspected_urls,
+    }
+
+
+def inspect_image_forensics(
+    orig_img: Image.Image,
+    rgb_img: Image.Image,
+    original_format: str,
+) -> dict[str, Any]:
+    """
+    Kiểm tra dấu vết phần mềm chỉnh sửa ảnh (EXIF / PNG Info) trước khi nén lại
+    và đo độ lệch nén cục bộ ELA (chỉ áp dụng cho ảnh JPEG >= 200px với ngưỡng chặt tránh báo giả).
+    """
+    signals: list[str] = []
+    score = 0
+    editing_software: str | None = None
+    ela_anomaly = False
+
+    # 1. Kiểm tra metadata phần mềm chỉnh sửa (Photoshop, Canva, PicsArt...)
+    meta_parts: list[str] = []
+    try:
+        for k, v in (orig_img.info or {}).items():
+            if k.lower() in {"software", "creatortool", "author", "xml:com.adobe.xmp", "comment", "description"}:
+                meta_parts.append(str(v))
+        exif = orig_img.getexif()
+        if exif:
+            for tag_id in (305, 11, 270):
+                val = exif.get(tag_id)
+                if val:
+                    meta_parts.append(str(val))
+    except Exception:
+        pass
+
+    meta_blob = " ".join(meta_parts).lower()
+    for sig in IMAGE_EDITOR_SIGNATURES:
+        if sig in meta_blob:
+            editing_software = sig.title()
+            score += 35
+            signals.append(f"Metadata ảnh mang dấu vết xuất từ phần mềm chỉnh sửa ({editing_software})")
+            break
+
+    # 2. Kiểm tra Error Level Analysis (ELA) hiệu chỉnh riêng cho ảnh JPEG
+    if original_format == "JPEG" and min(rgb_img.size) >= 200:
+        try:
+            buf = io.BytesIO()
+            rgb_img.save(buf, format="JPEG", quality=90)
+            buf.seek(0)
+            resaved = Image.open(buf).convert("RGB")
+            diff = np.abs(np.asarray(rgb_img, dtype=np.float32) - np.asarray(resaved, dtype=np.float32))
+            p99_diff = float(np.percentile(diff, 99))
+            h, w, _ = diff.shape
+            bh, bw = max(1, h // 8), max(1, w // 8)
+            blocks = [float(diff[r * bh : (r + 1) * bh, c * bw : (c + 1) * bw].mean()) for r in range(8) for c in range(8)]
+            max_block_mean = max(blocks) if blocks else 0.0
+            med_block = float(np.median(blocks)) or 0.1
+            block_ratio = max_block_mean / med_block
+            if p99_diff >= 26.0 and max_block_mean >= 9.0 and block_ratio >= 4.5:
+                ela_anomaly = True
+                score += 25
+                signals.append("Phát hiện vùng nén JPEG lệch bất thường cục bộ (ELA), nghi vấn chỉnh sửa/ghép chữ trên bill")
+        except Exception as exc:
+            logger.warning("Bỏ qua bước đo ELA ảnh JPEG: %s", exc)
+
+    if editing_software or ela_anomaly:
+        summary = "Phát hiện dấu hiệu chỉnh sửa kỹ thuật trên tệp ảnh"
+    else:
+        summary = "Chưa thấy dấu vết chỉnh sửa EXIF/ELA bất thường"
+
+    return {
+        "editing_software": editing_software,
+        "ela_anomaly": ela_anomaly,
+        "score": min(60, score),
+        "signals": signals,
+        "summary": summary,
+    }
+
+
 def validate_and_process_image(
     raw_bytes: bytes,
     filename: str | None = None,
     content_type: str | None = None,
-) -> tuple[bytes, str | None, dict[str, Any]]:
+) -> tuple[bytes, str | None, dict[str, Any], dict[str, Any]]:
     """
     Kiểm tra định dạng & dung lượng ảnh (<= 10MB, JPG/PNG/WEBP),
-    đo độ nét + quét QR trước khi nén, rồi thu nhỏ cạnh dài nhất <= 1024px và nén JPEG.
+    chạy Image Forensics (EXIF/ELA), đo độ nét + quét QR trước khi thu nhỏ <= 1280px và nén JPEG.
     """
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Tệp hình ảnh bị rỗng. Vui lòng chọn lại ảnh hợp lệ.")
@@ -349,23 +1074,26 @@ def validate_and_process_image(
             detail="Không thể đọc tệp hình ảnh. Vui lòng kiểm tra lại định dạng JPG, PNG hoặc WEBP.",
         ) from exc
 
-    if img.format not in {"JPEG", "PNG", "WEBP"}:
+    original_format = (img.format or "").upper()
+    if original_format not in {"JPEG", "PNG", "WEBP"}:
         raise HTTPException(
             status_code=400,
             detail="Định dạng ảnh không được hỗ trợ. Vui lòng dùng ảnh JPG, PNG hoặc WEBP.",
         )
 
-    # Chuẩn hóa hướng xoay EXIF và chuyển sang RGB nền trắng nếu có kênh trong suốt
-    img = ImageOps.exif_transpose(img)
-    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-        rgba = img.convert("RGBA")
+    # Giữ tham chiếu ảnh gốc để soi metadata trước khi exif_transpose tạo ảnh mới
+    orig_img_for_meta = img
+    transposed = ImageOps.exif_transpose(img)
+    if transposed.mode in ("RGBA", "LA") or (transposed.mode == "P" and "transparency" in transposed.info):
+        rgba = transposed.convert("RGBA")
         background = Image.new("RGB", rgba.size, (255, 255, 255))
         background.paste(rgba, mask=rgba.split()[3])
         rgb_img = background
     else:
-        rgb_img = img.convert("RGB")
+        rgb_img = transposed.convert("RGB")
 
-    # Đo độ nét và quét mã QR trên ảnh gốc trước khi nén/thu nhỏ
+    # Đo forensics (EXIF/ELA), độ nét và giải mã QR trước khi thu nhỏ & nén JPEG
+    forensics_info = inspect_image_forensics(orig_img_for_meta, rgb_img, original_format)
     quality_info = assess_image_sharpness(rgb_img)
     qr_content = decode_qr_from_pil(rgb_img)
 
@@ -375,7 +1103,7 @@ def validate_and_process_image(
 
     output_buffer = io.BytesIO()
     rgb_img.save(output_buffer, format="JPEG", quality=85, optimize=True)
-    return output_buffer.getvalue(), qr_content, quality_info
+    return output_buffer.getvalue(), qr_content, quality_info, forensics_info
 
 
 # ==============================================================================
@@ -627,19 +1355,114 @@ async def call_gemini_json(
 # CÁC HÀM CHUẨN HÓA DỮ LIỆU & BẢO VỆ PII
 # ==============================================================================
 def build_knowledge_context(items: list[dict[str, Any]]) -> str:
-    """Tạo đoạn ngữ cảnh Kho Tri Thức gọn nhẹ để nhúng vào Prompt phân tích của Gemini."""
+    """
+    Tạo ngữ cảnh Kho Tri Thức có phân tách vùng tin cậy:
+    - Tối đa 20 mẫu ĐÃ KIỂM CHỨNG làm chuẩn đối chiếu chính.
+    - Tối đa 5 báo cáo MỚI CHỜ KIỂM CHỨNG để tham khảo bổ sung, tránh tràn context và chống đầu độc prompt.
+    """
     if not items:
         return "Hiện Kho Tri Thức chưa có thủ đoạn mẫu nào."
-    lines: list[str] = []
-    for idx, item in enumerate(items, start=1):
+
+    verified = [x for x in items if str(x.get("status") or "verified") == "verified"][:20]
+    pending = [x for x in items if str(x.get("status") or "") == "pending_review"][:5]
+
+    lines: list[str] = ["--- MẪU ĐÃ KIỂM CHỨNG ---"]
+    for idx, item in enumerate(verified, start=1):
         flags = item.get("red_flags") or []
         flags_str = "; ".join(str(f) for f in flags[:3])
         lines.append(
-            f"{idx}. [{item.get('source', 'Nền tảng')} | {item.get('category', 'Khác')}] "
+            f"{idx}. [{item.get('source', 'Nền tảng')} | {item.get('category', 'Khác')} | {item.get('report_count', 1)} báo cáo] "
             f"{item.get('title', '')} — Bẫy tâm lý: {item.get('psychological_trap', '')} "
             f"— Dấu hiệu: {flags_str}"
         )
+
+    if pending:
+        lines.append("\n--- BÁO CÁO MỚI CHỜ KIỂM CHỨNG (Chỉ tham khảo bổ sung, đánh giá khách quan) ---")
+        for idx, item in enumerate(pending, start=1):
+            flags = item.get("red_flags") or []
+            flags_str = "; ".join(str(f) for f in flags[:2])
+            lines.append(
+                f"P{idx}. [{item.get('category', 'Khác')} | {item.get('report_count', 1)} báo cáo] "
+                f"{item.get('title', '')} — Dấu hiệu: {flags_str}"
+            )
     return "\n".join(lines)
+
+
+def compute_hybrid_risk_breakdown(
+    ai_score: int,
+    url_info: dict[str, Any],
+    forensics_info: dict[str, Any],
+    entity_hash_alerts: list[dict[str, Any]],
+    qr_content: str | None = None,
+) -> tuple[int, str, dict[str, Any]]:
+    """
+    Kết hợp điểm xác định kỹ thuật (URL/RDAP, Forensic ảnh, tra cứu băm SHA-256)
+    với điểm phân tích ngữ nghĩa của Gemini AI để giải trình minh bạch rủi ro.
+    """
+    url_score = int(url_info.get("score") or 0)
+    forensics_score = int(forensics_info.get("score") or 0)
+
+    hash_boost = 0
+    if entity_hash_alerts:
+        max_reports = max(int(a.get("report_count") or 1) for a in entity_hash_alerts)
+        hash_boost = min(85, 55 + min(30, max_reports * 2))
+
+    technical_score = min(100, url_score + forensics_score + hash_boost)
+
+    signals: list[str] = []
+    for sig in url_info.get("signals") or []:
+        if sig not in signals:
+            signals.append(sig)
+    for sig in forensics_info.get("signals") or []:
+        if sig not in signals:
+            signals.append(sig)
+    for alert in entity_hash_alerts:
+        etype_label = {"account": "STK", "phone": "SĐT", "domain": "Tên miền"}.get(alert["entity_type"], "Thực thể")
+        hash_msg = (
+            f"Trùng khớp băm SHA-256 ({etype_label} {alert['masked_preview']} — "
+            f"{alert['report_count']} lượt cảnh báo cộng đồng)"
+        )
+        if hash_msg not in signals:
+            signals.append(hash_msg)
+    if qr_content and not url_info.get("signals"):
+        signals.append(f"OpenCV giải mã trực tiếp mã QR: {qr_content[:90]}")
+
+    if technical_score == 0:
+        final_score = ai_score
+    else:
+        blended = round(0.45 * technical_score + 0.55 * ai_score)
+        if entity_hash_alerts or url_score >= 50:
+            final_score = max(ai_score, blended, 75)
+        elif technical_score >= 30:
+            final_score = max(ai_score, blended, 55)
+        else:
+            final_score = max(ai_score, blended)
+
+    final_score = max(0, min(100, int(final_score)))
+    if final_score < 40:
+        final_level = "Xanh"
+    elif final_score < 70:
+        final_level = "Vàng"
+    else:
+        final_level = "Đỏ"
+
+    breakdown = {
+        "ai_score": ai_score,
+        "technical_score": technical_score,
+        "final_score": final_score,
+        "url_score": url_score,
+        "forensics_score": forensics_score,
+        "entity_hash_score": hash_boost,
+        "technical_signals": signals,
+        "inspected_urls": url_info.get("inspected_urls") or [],
+        "image_forensics": {
+            "editing_software": forensics_info.get("editing_software"),
+            "ela_anomaly": bool(forensics_info.get("ela_anomaly", False)),
+            "summary": forensics_info.get("summary") or "Không có ảnh đính kèm",
+        },
+        "entity_hash_alerts": entity_hash_alerts,
+    }
+    return final_score, final_level, breakdown
 
 
 def normalize_analysis_result(
@@ -842,14 +1665,18 @@ async def get_knowledge() -> JSONResponse:
 
 @app.post("/api/analyze")
 async def analyze_scam(
+    request: Request = None,
     text: str = Form(default=""),
     demo_id: str | None = Form(default=None),
     image: UploadFile | None = File(default=None),
 ) -> JSONResponse:
     """
-    Phân tích đa phương thức (văn bản + ảnh chụp màn hình/bill + mã QR)
-    và đối chiếu với Kho Tri Thức hiện có.
+    Hybrid Risk Engine: Phân tích xác định kỹ thuật (URL/RDAP, Forensic EXIF/ELA, tra cứu SHA-256)
+    kết hợp AI đa phương thức Gemini và đối chiếu Kho Tri Thức.
     """
+    started_at = time.perf_counter()
+    enforce_rate_limit(request, bucket="analyze", max_requests=30, window_sec=60)
+
     user_text = (text or "").strip()
     clean_demo_id = (demo_id or "").strip() or None
 
@@ -883,8 +1710,15 @@ async def analyze_scam(
     processed_jpeg: bytes | None = None
     qr_content: str | None = None
     quality_info: dict[str, Any] = {"is_too_blurry": False, "blur_score": None, "note": None}
+    forensics_info: dict[str, Any] = {
+        "editing_software": None,
+        "ela_anomaly": False,
+        "score": 0,
+        "signals": [],
+        "summary": "Không có ảnh đính kèm",
+    }
     if raw_image_bytes is not None:
-        processed_jpeg, qr_content, quality_info = validate_and_process_image(
+        processed_jpeg, qr_content, quality_info, forensics_info = validate_and_process_image(
             raw_image_bytes,
             filename=image_filename,
             content_type=image_content_type,
@@ -892,6 +1726,7 @@ async def analyze_scam(
 
     # Lớp 1 (OpenCV): Chặn nhanh ảnh quá mờ khi không có mã QR và văn bản nhập không đủ bằng chứng (< 20 ký tự)
     if quality_info.get("is_too_blurry") and qr_content is None and len(user_text) < 20:
+        latency_ms = int((time.perf_counter() - started_at) * 1000)
         return JSONResponse(
             content={
                 "image_too_blurry": True,
@@ -915,8 +1750,35 @@ async def analyze_scam(
                     "time": None,
                     "phone_or_link": None,
                 },
+                "risk_breakdown": None,
+                "latency_ms": latency_ms,
             }
         )
+
+    # Kiểm tra URL/RDAP xác định và tra cứu băm SHA-256 sơ bộ trước khi gọi Gemini
+    url_info = await asyncio.to_thread(inspect_urls_deterministic, user_text, qr_content)
+    pre_candidates = extract_candidate_entities(user_text, qr_content=qr_content, extracted_entities=None)
+    pre_hash_map = lookup_entity_hashes([c[1] for c in pre_candidates]) if pre_candidates else {}
+
+    def _build_hash_alerts(candidates: list[tuple[str, str, str, str]], hmap: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+        alerts: list[dict[str, Any]] = []
+        seen_hashes: set[str] = set()
+        for etype, ehash, masked, _ in candidates:
+            row = hmap.get(ehash)
+            if row and ehash not in seen_hashes:
+                seen_hashes.add(ehash)
+                alerts.append(
+                    {
+                        "entity_type": row.get("entity_type") or etype,
+                        "masked_preview": row.get("masked_preview") or masked,
+                        "hash_prefix": ehash[:12],
+                        "report_count": max(1, int(row.get("report_count") or 1)),
+                        "last_category": row.get("last_category") or "Khác",
+                    }
+                )
+        return alerts
+
+    pre_hash_alerts = _build_hash_alerts(pre_candidates, pre_hash_map)
 
     knowledge_items, _ = fetch_knowledge_items()
     knowledge_context = build_knowledge_context(knowledge_items)
@@ -954,6 +1816,13 @@ async def analyze_scam(
             "\n- Lưu ý bố cục ảnh: Đây là ảnh ghép rộng nhiều khung nhỏ. Nếu phần chữ bên trong các khung bị nhỏ/mờ khiến không thể đọc rõ từng chữ "
             "(và văn bản người dùng nhập không chứa đủ bằng chứng cụ thể), bắt buộc đặt image_too_blurry = true và khuyên người dùng cắt gửi từng ảnh chụp màn hình riêng lẻ rõ nét hơn."
         )
+    if url_info.get("signals") or forensics_info.get("signals") or pre_hash_alerts:
+        tech_notes = [
+            *url_info.get("signals", []),
+            *forensics_info.get("signals", []),
+            *[f"Trùng khớp SHA-256 ({a['masked_preview']}: {a['report_count']} lượt cảnh báo)" for a in pre_hash_alerts],
+        ]
+        hint_lines.append("\n- Tín hiệu kỹ thuật phát hiện tự động: " + "; ".join(tech_notes[:5]))
     blur_hint = "".join(hint_lines)
 
     prompt_text = (
@@ -1029,6 +1898,8 @@ async def analyze_scam(
                         "time": None,
                         "phone_or_link": None,
                     },
+                    "risk_breakdown": None,
+                    "latency_ms": int((time.perf_counter() - started_at) * 1000),
                 }
             )
         raise HTTPException(
@@ -1044,6 +1915,42 @@ async def analyze_scam(
         local_quality_note=quality_info.get("note"),
         blur_score=quality_info.get("blur_score"),
     )
+
+    if not normalized.get("image_too_blurry"):
+        post_candidates = extract_candidate_entities(
+            f"{user_text}\n{normalized.get('extracted_text') or ''}",
+            qr_content=normalized.get("qr_content"),
+            extracted_entities=normalized.get("extracted_entities"),
+        )
+        post_url_info = (
+            await asyncio.to_thread(
+                inspect_urls_deterministic,
+                normalized.get("extracted_text") or "",
+                normalized.get("qr_content"),
+            )
+            if ((normalized.get("extracted_text") or normalized.get("qr_content")) and not url_info.get("inspected_urls"))
+            else url_info
+        )
+        all_candidates = post_candidates or pre_candidates
+        all_hashes = [c[1] for c in all_candidates]
+        missing_hashes = [h for h in all_hashes if h not in pre_hash_map]
+        combined_hash_map = {**pre_hash_map, **(lookup_entity_hashes(missing_hashes) if missing_hashes else {})}
+        entity_hash_alerts = _build_hash_alerts(all_candidates, combined_hash_map)
+
+        final_score, final_level, risk_breakdown = compute_hybrid_risk_breakdown(
+            ai_score=int(normalized["risk_score"]),
+            url_info=post_url_info,
+            forensics_info=forensics_info,
+            entity_hash_alerts=entity_hash_alerts,
+            qr_content=normalized.get("qr_content"),
+        )
+        normalized["risk_score"] = final_score
+        normalized["risk_level"] = final_level
+        normalized["risk_breakdown"] = risk_breakdown
+    else:
+        normalized["risk_breakdown"] = None
+
+    normalized["latency_ms"] = int((time.perf_counter() - started_at) * 1000)
     return JSONResponse(content=normalized)
 
 
@@ -1120,11 +2027,13 @@ async def generate_emergency_doc(payload: GenerateDocRequest) -> JSONResponse:
 
 
 @app.post("/api/learn")
-async def learn_new_scam(payload: LearnRequest) -> JSONResponse:
+async def learn_new_scam(payload: LearnRequest, request: Request = None) -> JSONResponse:
     """
-    Ẩn danh thông tin cá nhân (PII Redaction), khái quát hóa thủ đoạn mới
-    và lưu vào Kho Tri Thức (Supabase hoặc fallback knowledge_base.json).
+    Chống đầu độc tri thức (Rate Limit, Prompt Injection Guard, chống trùng lặp tự gộp),
+    ẩn danh PII, băm SHA-256 thực thể nghi vấn và lưu vào Kho Tri Thức (chờ kiểm chứng).
     """
+    enforce_rate_limit(request, bucket="learn", max_requests=5, window_sec=600)
+
     try:
         risk_score = int(round(float(payload.analysis_result.get("risk_score", 0))))
     except (TypeError, ValueError):
@@ -1151,8 +2060,17 @@ async def learn_new_scam(payload: LearnRequest) -> JSONResponse:
     if not raw_evidence:
         raw_evidence = str(payload.analysis_result.get("summary") or "").strip()
 
-    if not raw_evidence:
-        raise HTTPException(status_code=400, detail="Không có nội dung bằng chứng để AI học hỏi.")
+    if len(raw_evidence) < 12:
+        raise HTTPException(
+            status_code=400,
+            detail="Nội dung bằng chứng quá ngắn (tối thiểu 12 ký tự) nên không thể rút trích thủ đoạn.",
+        )
+
+    if contains_prompt_injection(f"{raw_evidence}\n{user_reason}"):
+        raise HTTPException(
+            status_code=400,
+            detail="Nội dung chứa chuỗi lệnh bất thường không hợp lệ và đã bị bộ lọc bảo mật từ chối.",
+        )
 
     missed_context = (
         f"\n\nLÝ DO NGƯỜI DÙNG BÁO CÁO AI ĐÃ BỎ SÓT LỪA ĐẢO:\n{user_reason}\n"
@@ -1219,23 +2137,52 @@ async def learn_new_scam(payload: LearnRequest) -> JSONResponse:
 
     redacted_preview = mask_remaining_pii(str(raw_learned.get("redacted_preview") or raw_evidence).strip())
 
-    saved_case, db_mode = save_knowledge_case(
-        {
-            "title": title,
-            "category": category,
-            "psychological_trap": psychological_trap,
-            "red_flags": red_flags,
-            "prevention": prevention,
-        }
+    # Rút trích & lưu mã băm một chiều SHA-256 (KHÔNG lưu STK/SĐT/Link thô)
+    qr_from_analysis = (
+        str(payload.analysis_result.get("qr_content") or "").strip()
+        if isinstance(payload.analysis_result, dict)
+        else None
     )
+    candidates = extract_candidate_entities(
+        raw_evidence,
+        qr_content=qr_from_analysis or None,
+        extracted_entities=payload.extracted_entities,
+    )
+    hashed_entities_saved = upsert_entity_hashes(candidates, category=category)
+
+    existing_items, _ = fetch_knowledge_items()
+    dup_item = find_duplicate_scam_case(existing_items, title=title, red_flags=red_flags)
+    if dup_item is not None:
+        saved_case, db_mode = increment_scam_case_report_count(dup_item)
+        action = "merged_existing"
+        message = (
+            f"Đã ghi nhận trùng khớp thủ đoạn hiện có — Tự động gộp báo cáo (tổng {saved_case.get('report_count', 1)} lượt) để chống rác dữ liệu."
+        )
+    else:
+        saved_case, db_mode = save_knowledge_case(
+            {
+                "title": title,
+                "category": category,
+                "psychological_trap": psychological_trap,
+                "red_flags": red_flags,
+                "prevention": prevention,
+                "status": "pending_review",
+                "report_count": 1,
+            }
+        )
+        action = "created_pending"
+        message = "Đã ẩn danh PII và đưa vào hàng chờ kiểm chứng cộng đồng (Chờ kiểm chứng)."
 
     all_items, _ = fetch_knowledge_items()
     return JSONResponse(
         content={
             "status": "saved",
+            "action": action,
+            "message": message,
             "db_mode": db_mode,
             "redacted_preview": redacted_preview,
             "scam_case": saved_case,
+            "hashed_entities_saved": hashed_entities_saved,
             "total": len(all_items),
         }
     )

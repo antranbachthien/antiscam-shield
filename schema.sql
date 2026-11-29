@@ -13,8 +13,14 @@ CREATE TABLE IF NOT EXISTS public.scam_cases (
     red_flags JSONB NOT NULL DEFAULT '[]'::jsonb,
     prevention TEXT NOT NULL,
     source TEXT NOT NULL DEFAULT 'Nền tảng' CHECK (source IN ('Nền tảng', 'Mới học')),
+    status TEXT NOT NULL DEFAULT 'verified' CHECK (status IN ('verified', 'pending_review')),
+    report_count INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Bổ sung cột an toàn nếu bảng scam_cases đã tồn tại từ phiên bản trước
+ALTER TABLE public.scam_cases ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'verified';
+ALTER TABLE public.scam_cases ADD COLUMN IF NOT EXISTS report_count INTEGER NOT NULL DEFAULT 1;
 
 -- 2. Tắt RLS và cấp quyền cho role anon/authenticated để Backend FastAPI đọc/ghi thuận tiện trong phạm vi dự thi
 -- (Lưu ý: Không lưu dữ liệu nhạy cảm PII vào bảng này nhờ cơ chế tự ẩn danh ở /api/learn)
@@ -22,6 +28,27 @@ ALTER TABLE public.scam_cases DISABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.scam_cases TO anon, authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.scam_cases_id_seq TO anon, authenticated;
+
+-- 2b. Bảng lưu mã băm một chiều SHA-256 của STK / SĐT / Tên miền nghi vấn (KHÔNG lưu dữ liệu thô PII)
+CREATE TABLE IF NOT EXISTS public.scam_entity_hashes (
+    entity_hash TEXT PRIMARY KEY,
+    entity_type TEXT NOT NULL CHECK (entity_type IN ('account', 'phone', 'domain')),
+    masked_preview TEXT NOT NULL,
+    report_count INTEGER NOT NULL DEFAULT 1,
+    last_category TEXT NOT NULL DEFAULT 'Khác',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.scam_entity_hashes DISABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.scam_entity_hashes TO anon, authenticated;
+
+-- Nạp sẵn 3 mã băm SHA-256 mẫu tương ứng bộ Demo / Mô phỏng Ví (an toàn, không chứa PII thật)
+INSERT INTO public.scam_entity_hashes (entity_hash, entity_type, masked_preview, report_count, last_category, updated_at)
+VALUES
+    ('00086306a6bed8824e0175bc5f8080ad19cf12c274898dd4360e4535fd280741', 'account', '0987***1012', 7, 'Giả danh', '2026-11-28T08:00:00Z'::timestamptz),
+    ('3072fb013fcc07ea1e37e22da2021e0f70e2155d560743aab2a2f2145aefa01e', 'account', '1903***9222', 14, 'Giả danh', '2026-11-28T08:05:00Z'::timestamptz),
+    ('45baf8a6c202375aa107413947e6062cb5a5207ad907d0a6b86f923c5a0a5b70', 'domain', 'xac***vn.example', 9, 'Fake Bill & QR', '2026-11-28T08:10:00Z'::timestamptz)
+ON CONFLICT (entity_hash) DO NOTHING;
 
 -- 3. Nạp sẵn 10 thủ đoạn lừa đảo phổ biến tại Việt Nam (chỉ nạp khi bảng đang trống)
 INSERT INTO public.scam_cases (title, category, psychological_trap, red_flags, prevention, source, created_at)

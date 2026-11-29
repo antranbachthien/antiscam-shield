@@ -11,7 +11,9 @@
     ],
     "prevention": "Công an không làm việc và không yêu cầu cài ứng dụng qua điện thoại/Zalo. Cúp máy ngay và liên hệ trực tiếp Công an phường/xã nơi cư trú.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:00:00Z"
+    "created_at": "2026-11-01T08:00:00Z",
+    "status": "verified",
+    "report_count": 1
   },
   {
     "id": 2,
@@ -25,7 +27,9 @@
     ],
     "prevention": "Không chuyển tiền đặt cọc hay nạp tiền để nhận hoa hồng việc làm online. Dừng ngay lập tức khi bị đòi nạp thêm tiền để rút vốn.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:01:00Z"
+    "created_at": "2026-11-01T08:01:00Z",
+    "status": "verified",
+    "report_count": 1
   },
   {
     "id": 3,
@@ -39,7 +43,9 @@
     ],
     "prevention": "Giữ bình tĩnh trong 15 giây, gọi điện trực tiếp vào số điện thoại quen của người thân hoặc gọi video xác nhận mặt trước khi chuyển tiền.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:02:00Z"
+    "created_at": "2026-11-01T08:02:00Z",
+    "status": "verified",
+    "report_count": 1
   },
   {
     "id": 4,
@@ -53,7 +59,9 @@
     ],
     "prevention": "Chỉ tin thông báo biến động số dư trực tiếp trong ứng dụng ngân hàng/ví điện tử của chính mình. Tuyệt đối không giao hàng hay hoàn tiền chỉ dựa trên ảnh chụp bill.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:03:00Z"
+    "created_at": "2026-11-01T08:03:00Z",
+    "status": "verified",
+    "report_count": 1
   },
   {
     "id": 5,
@@ -67,7 +75,9 @@
     ],
     "prevention": "Luôn kiểm tra kỹ tên miền URL hiển thị sau khi quét QR. Không nhập mật khẩu hay mã OTP trên bất kỳ trang web lạ nào mở ra từ mã QR.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:04:00Z"
+    "created_at": "2026-11-01T08:04:00Z",
+    "status": "verified",
+    "report_count": 1
   },
   {
     "id": 6,
@@ -81,7 +91,9 @@
     ],
     "prevention": "Ngân hàng không bao giờ hỏi mật khẩu, mã OTP hay số CVV. Tự mở app ngân hàng chính thức hoặc gọi số tổng đài in ở mặt sau thẻ để kiểm tra.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:05:00Z"
+    "created_at": "2026-11-01T08:05:00Z",
+    "status": "verified",
+    "report_count": 1
   },
   {
     "id": 7,
@@ -95,7 +107,9 @@
     ],
     "prevention": "Kiểm tra lại đơn hàng trên ứng dụng thương mại điện tử trước khi thanh toán. Không bấm vào link hủy dịch vụ do người lạ gửi qua tin nhắn.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:06:00Z"
+    "created_at": "2026-11-01T08:06:00Z",
+    "status": "verified",
+    "report_count": 1
   },
   {
     "id": 8,
@@ -109,7 +123,9 @@
     ],
     "prevention": "Không có kênh đầu tư hợp pháp nào cam kết lợi nhuận cố định siêu cao và không rủi ro. Không nạp thêm tiền đóng 'phí/thuế' để rút vốn từ sàn lạ.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:07:00Z"
+    "created_at": "2026-11-01T08:07:00Z",
+    "status": "verified",
+    "report_count": 1
   },
   {
     "id": 9,
@@ -123,7 +139,9 @@
     ],
     "prevention": "Tuyệt đối tách bạch tình cảm mạng với tiền bạc. Không đầu tư theo lời khuyên hoặc gửi tiền cho người chỉ quen qua không gian mạng.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:08:00Z"
+    "created_at": "2026-11-01T08:08:00Z",
+    "status": "verified",
+    "report_count": 1
   },
   {
     "id": 10,
@@ -137,6 +155,8 @@
     ],
     "prevention": "Kiểm tra hóa đơn điện, nước qua app chính thức (EVNHANOI, EVNSPC, MoMo, app ngân hàng). Không cài app từ link người lạ gửi qua Zalo/SMS.",
     "source": "Nền tảng",
-    "created_at": "2026-11-01T08:09:00Z"
+    "created_at": "2026-11-01T08:09:00Z",
+    "status": "verified",
+    "report_count": 1
   }
 ]
