@@ -29,7 +29,8 @@ GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.scam_cases TO anon, authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.scam_cases_id_seq TO anon, authenticated;
 
--- 2b. Bảng lưu mã băm một chiều SHA-256 của STK / SĐT / Tên miền nghi vấn (KHÔNG lưu dữ liệu thô PII)
+-- 2b. Bảng lưu mã băm giả danh hóa HMAC-SHA256 của STK / SĐT / Tên miền nghi vấn (KHÔNG lưu dữ liệu thô PII)
+-- Lưu ý: 3 thực thể mẫu cho Demo được ứng dụng tự động khởi tạo bằng ENTITY_HMAC_SECRET của máy chủ.
 CREATE TABLE IF NOT EXISTS public.scam_entity_hashes (
     entity_hash TEXT PRIMARY KEY,
     entity_type TEXT NOT NULL CHECK (entity_type IN ('account', 'phone', 'domain')),
@@ -42,13 +43,24 @@ CREATE TABLE IF NOT EXISTS public.scam_entity_hashes (
 ALTER TABLE public.scam_entity_hashes DISABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.scam_entity_hashes TO anon, authenticated;
 
--- Nạp sẵn 3 mã băm SHA-256 mẫu tương ứng bộ Demo / Mô phỏng Ví (an toàn, không chứa PII thật)
-INSERT INTO public.scam_entity_hashes (entity_hash, entity_type, masked_preview, report_count, last_category, updated_at)
-VALUES
-    ('00086306a6bed8824e0175bc5f8080ad19cf12c274898dd4360e4535fd280741', 'account', '0987***1012', 7, 'Giả danh', '2026-11-28T08:00:00Z'::timestamptz),
-    ('3072fb013fcc07ea1e37e22da2021e0f70e2155d560743aab2a2f2145aefa01e', 'account', '1903***9222', 14, 'Giả danh', '2026-11-28T08:05:00Z'::timestamptz),
-    ('45baf8a6c202375aa107413947e6062cb5a5207ad907d0a6b86f923c5a0a5b70', 'domain', 'xac***vn.example', 9, 'Fake Bill & QR', '2026-11-28T08:10:00Z'::timestamptz)
-ON CONFLICT (entity_hash) DO NOTHING;
+-- 2c. Bảng tiếp nhận khiếu nại báo cáo nhầm / yêu cầu gỡ
+CREATE TABLE IF NOT EXISTS public.scam_disputes (
+    id BIGSERIAL PRIMARY KEY,
+    dispute_code TEXT NOT NULL,
+    target_type TEXT NOT NULL CHECK (target_type IN ('scam_case', 'entity_value')),
+    case_id BIGINT NULL,
+    entity_type TEXT NULL CHECK (entity_type IN ('account', 'phone', 'domain')),
+    entity_hash TEXT NULL,
+    masked_preview TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL,
+    contact_note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending_verification',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.scam_disputes DISABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.scam_disputes TO anon, authenticated;
+GRANT USAGE, SELECT ON SEQUENCE public.scam_disputes_id_seq TO anon, authenticated;
 
 -- 3. Nạp sẵn 10 thủ đoạn lừa đảo phổ biến tại Việt Nam (chỉ nạp khi bảng đang trống)
 INSERT INTO public.scam_cases (title, category, psychological_trap, red_flags, prevention, source, created_at)
