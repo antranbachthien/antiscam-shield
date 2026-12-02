@@ -2195,7 +2195,7 @@ async def serve_home() -> FileResponse:
     )
 
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health_check() -> JSONResponse:
     """Endpoint kiểm tra trạng thái sống của server (dùng cho Render & UptimeRobot)."""
     db_mode = "supabase" if supabase_client is not None else "local_json"
