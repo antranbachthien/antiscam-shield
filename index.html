@@ -96,6 +96,47 @@
       }
     }
 
+    /* Chế độ chữ lớn (A+): chỉ phóng to vùng nội dung chính, giữ nguyên thanh điều hướng */
+    body.large-text-mode main .text-\[11px\],
+    body.large-text-mode main .text-xs {
+      font-size: 0.875rem !important;
+      line-height: 1.45 !important;
+    }
+    body.large-text-mode main .text-sm {
+      font-size: 1rem !important;
+      line-height: 1.55 !important;
+    }
+    body.large-text-mode main .text-base {
+      font-size: 1.125rem !important;
+      line-height: 1.6 !important;
+    }
+    body.large-text-mode main .text-lg {
+      font-size: 1.25rem !important;
+    }
+    body.large-text-mode main .text-xl {
+      font-size: 1.4rem !important;
+    }
+    @media (min-width: 640px) {
+      body.large-text-mode main .sm\:text-xs {
+        font-size: 0.875rem !important;
+        line-height: 1.45 !important;
+      }
+      body.large-text-mode main .sm\:text-sm {
+        font-size: 1rem !important;
+        line-height: 1.55 !important;
+      }
+      body.large-text-mode main .sm\:text-base {
+        font-size: 1.125rem !important;
+        line-height: 1.6 !important;
+      }
+      body.large-text-mode main .sm\:text-lg {
+        font-size: 1.25rem !important;
+      }
+      body.large-text-mode main .sm\:text-xl {
+        font-size: 1.4rem !important;
+      }
+    }
+
     /* Chế độ in A4: chỉ hiển thị khung đơn hành chính */
     #printDocumentArea {
       display: none;
@@ -1315,7 +1356,7 @@
 
                 <label id="momoHighRiskAckLabel" class="hidden flex items-start gap-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-medium text-rose-950 cursor-pointer">
                   <input id="momoHighRiskAckCheck" type="checkbox" onchange="updateMomoProceedState()" class="mt-0.5 w-4 h-4 accent-rose-700 shrink-0 cursor-pointer" />
-                  <span data-i18n="tab2.high_risk_cb">Tôi đã đọc kỹ dấu hiệu rủi ro ở trên và hiểu rằng thao tác tiếp tục là tự khai chịu trách nhiệm.</span>
+                  <span data-i18n="tab2.high_risk_cb">Tôi đã đọc kỹ dấu hiệu rủi ro ở trên và hiểu rằng thao tác tiếp tục là tự chịu trách nhiệm.</span>
                 </label>
 
                 <div class="space-y-1.5 pt-1">
@@ -1973,7 +2014,7 @@
         'tab2.safe_complete_btn': 'Hoàn tất chuyển tiền ✓',
         'tab2.confirm_btn': 'Xác nhận chuyển tiền',
         'tab2.verify_cb': 'Tôi xác nhận đã gọi video/điện thoại trực tiếp đúng người nhận trước khi tiếp tục.',
-        'tab2.high_risk_cb': 'Tôi đã đọc kỹ dấu hiệu rủi ro ở trên và hiểu rằng thao tác tiếp tục là tự khai chịu trách nhiệm.',
+        'tab2.high_risk_cb': 'Tôi đã đọc kỹ dấu hiệu rủi ro ở trên và hiểu rằng thao tác tiếp tục là tự chịu trách nhiệm.',
         'tab2.abort_btn': 'Dừng giao dịch an toàn (Khuyên dùng)',
         'tab2.edit_scanned_btn': 'Sửa STK hoặc số tiền vừa đọc',
         'tab2.flow_title': '3 bước kiểm tra trước khi tiền rời ví',
@@ -2370,6 +2411,8 @@
     const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
     const ALLOWED_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
     const GAUGE_CIRCUMFERENCE = 2 * Math.PI * 50;
+    const SESSION_STORAGE_KEY = 'antiscam_last_session_v1';
+    const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
     let currentLang = 'vi';
     let knowledgeItems = [];
@@ -2380,6 +2423,7 @@
     let currentAnalysis = null;
     let currentEvidenceText = '';
     let currentDocType = 'police_report';
+    let currentActionBranch = 'not_transferred';
     let countdownTimerId = null;
     let momoCountdownTimerId = null;
     let loadingStepTimers = [];
@@ -2456,7 +2500,7 @@
       }
 
       onDisputeTargetTypeChange();
-      updateChecklistProgress();
+      updateChecklistProgress(null, true);
       resetMomoFlowSteps();
       renderKnowledgeCards();
       lucide.createIcons();
@@ -2486,7 +2530,8 @@
 
     function applyLargeTextState(enabled) {
       isLargeText = enabled;
-      document.documentElement.style.fontSize = enabled ? '114%' : '100%';
+      document.documentElement.style.fontSize = '';
+      document.body.classList.toggle('large-text-mode', enabled);
       const btn = document.getElementById('fontToggleBtn');
       if (btn) {
         btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
@@ -2554,7 +2599,87 @@
       lucide.createIcons();
     }
 
-    function openDirectEmergencyMode() {
+    function saveScannerSession() {
+      try {
+        const evidenceEl = document.getElementById('evidenceText');
+        const checklist = Array.from(document.querySelectorAll('#emergencyChecklist input[type="checkbox"]')).map((cb) => Boolean(cb.checked));
+        const docTitle = document.getElementById('docTitlePreview')?.textContent || '';
+        const docContent = document.getElementById('docContentTextarea')?.value || '';
+        if (!currentAnalysis && !docContent.trim() && !checklist.some(Boolean)) return;
+        const payload = {
+          evidenceText: currentEvidenceText || evidenceEl?.value.trim() || '',
+          analysis: currentAnalysis,
+          activeBranch: currentActionBranch,
+          checklist,
+          docType: currentDocType,
+          docTitle,
+          docContent,
+          savedAt: Date.now()
+        };
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+      } catch {}
+    }
+
+    function clearScannerSession() {
+      try {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+      } catch {}
+    }
+
+    function restoreScannerSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved || typeof saved !== 'object' || (Date.now() - Number(saved.savedAt || 0) > SESSION_MAX_AGE_MS)) {
+          clearScannerSession();
+          return;
+        }
+        const evidenceEl = document.getElementById('evidenceText');
+        if (evidenceEl && typeof saved.evidenceText === 'string' && saved.evidenceText) {
+          evidenceEl.value = saved.evidenceText;
+          currentEvidenceText = saved.evidenceText;
+        }
+        if (saved.analysis && typeof saved.analysis === 'object') {
+          currentAnalysis = saved.analysis;
+          renderAnalysisResult(saved.analysis, {
+            preserveEmergency: true,
+            skipScroll: true,
+            skipCountdown: true,
+            isRestore: true,
+            restoreBranch: saved.activeBranch === 'transferred' ? 'transferred' : (saved.activeBranch === 'not_transferred' ? 'not_transferred' : null)
+          });
+        } else if (saved.docContent || (Array.isArray(saved.checklist) && saved.checklist.some(Boolean))) {
+          openDirectEmergencyMode({ isRestore: true });
+        }
+
+        if (Array.isArray(saved.checklist)) {
+          const boxes = document.querySelectorAll('#emergencyChecklist input[type="checkbox"]');
+          boxes.forEach((cb, idx) => {
+            const checked = Boolean(saved.checklist[idx]);
+            cb.checked = checked;
+            const span = cb.nextElementSibling;
+            if (span) {
+              span.classList.toggle('line-through', checked);
+              span.classList.toggle('text-slate-400', checked);
+            }
+          });
+          updateChecklistProgress(null, true);
+        }
+
+        if (typeof saved.docContent === 'string' && saved.docContent.trim()) {
+          currentDocType = saved.docType || 'police_report';
+          document.getElementById('docTitlePreview').textContent = saved.docTitle || '';
+          document.getElementById('docContentTextarea').value = saved.docContent;
+          document.getElementById('docResultBox')?.classList.remove('hidden');
+        }
+      } catch {
+        clearScannerSession();
+      }
+    }
+
+    function openDirectEmergencyMode(options = {}) {
+      const isRestore = Boolean(options && options.isRestore);
       switchTab('scanner');
       const actionPanel = document.getElementById('actionPanelSection');
       document.getElementById('escapeReplyBox').textContent =
@@ -2581,12 +2706,14 @@
         </li>
       `).join('');
 
-      if (!currentAnalysis) resetEmergencyToolsState();
+      if (!currentAnalysis && !isRestore) resetEmergencyToolsState();
       actionPanel.classList.remove('hidden');
-      switchActionBranch('transferred');
+      switchActionBranch('transferred', { skipSave: isRestore });
       lucide.createIcons();
-      actionPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      showToast(t('toast.emergency_open'), 'error');
+      if (!isRestore) {
+        actionPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast(t('toast.emergency_open'), 'error');
+      }
     }
 
     // Quản lý ảnh tải lên, kéo thả & xem phóng to
@@ -2718,6 +2845,9 @@
         .forEach((id) => document.getElementById(id)?.classList.add('hidden'));
       currentAnalysis = null;
       currentEvidenceText = '';
+      currentActionBranch = 'not_transferred';
+      resetEmergencyToolsState();
+      clearScannerSession();
     }
 
     function reuploadClearerImage() {
@@ -2861,7 +2991,7 @@
     function animateScoreNumber(el, targetScore, durationMs = 600) {
       if (!el) return;
       const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReduced || targetScore <= 0) {
+      if (prefersReduced || targetScore <= 0 || durationMs <= 0) {
         el.textContent = String(targetScore);
         return;
       }
@@ -2877,7 +3007,7 @@
     }
 
     // Hiển thị bảng kết quả đánh giá rủi ro
-    function renderAnalysisResult(data) {
+    function renderAnalysisResult(data, options = {}) {
       const blurrySection = document.getElementById('blurryImageSection');
       const riskCard = document.getElementById('riskCardSection');
       const actionPanel = document.getElementById('actionPanelSection');
@@ -2896,8 +3026,8 @@
         document.getElementById('blurryImageNote').textContent = data.image_quality_note || '';
         blurrySection.classList.remove('hidden');
         lucide.createIcons();
-        blurrySection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        showToast(t('toast.blurry'), 'error');
+        if (!options.skipScroll) blurrySection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!options.isRestore) showToast(t('toast.blurry'), 'error');
         return;
       }
 
@@ -2924,7 +3054,7 @@
       const riskSummaryTitle = document.getElementById('riskSummaryTitle');
       const knowledgeMatchBadge = document.getElementById('knowledgeMatchBadge');
 
-      animateScoreNumber(document.getElementById('riskScoreValue'), score, 600);
+      animateScoreNumber(document.getElementById('riskScoreValue'), score, options.isRestore ? 0 : 600);
       riskSummaryTitle.textContent = data.summary || '';
       riskScoreBar.style.width = `${Math.max(4, score)}%`;
       riskGaugeArc.style.strokeDashoffset = String((GAUGE_CIRCUMFERENCE * (1 - score / 100)).toFixed(2));
@@ -2957,7 +3087,7 @@
         knowledgeMatchBadge.textContent = t('risk.no_match');
       }
 
-      if (score >= 70) startCoolingOffCountdown();
+      if (score >= 70 && !options.skipCountdown) startCoolingOffCountdown();
       else {
         clearCountdown();
         document.getElementById('coolingOffBanner').classList.add('hidden');
@@ -3041,8 +3171,8 @@
       `).join('');
 
       const entities = data.extracted_entities || {};
-      const transferFieldCount = ['recipient_name', 'scammer_account', 'bank_name', 'amount', 'transfer_note'].filter((k) => Boolean(entities[k])).length;
-      document.getElementById('transferScreenDetectedBanner')?.classList.toggle('hidden', !(Boolean(data.is_transfer_screen) || transferFieldCount >= 2));
+      const hasTransferFields = Boolean(entities.scammer_account) && Boolean(entities.bank_name || entities.amount);
+      document.getElementById('transferScreenDetectedBanner')?.classList.toggle('hidden', !(Boolean(data.is_transfer_screen) || hasTransferFields));
 
       const entityLabels = currentLang === 'en'
         ? [
@@ -3080,8 +3210,9 @@
             <span>${escapeHtml(step)}</span>
           </li>
         `).join('');
-        switchActionBranch('not_transferred');
-        resetEmergencyToolsState();
+        const defaultBranch = options.restoreBranch || (data.already_harmed ? 'transferred' : 'not_transferred');
+        if (!options.preserveEmergency) resetEmergencyToolsState();
+        switchActionBranch(defaultBranch, { skipSave: Boolean(options.isRestore) });
         actionPanel.classList.remove('hidden');
         resetLearnBoxState();
         learnBox.classList.remove('hidden');
@@ -3093,17 +3224,19 @@
         missedSection.classList.remove('hidden');
       }
 
+      if (!options.isRestore) saveScannerSession();
       lucide.createIcons();
-      riskCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!options.skipScroll) riskCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    function switchActionBranch(branch) {
+    function switchActionBranch(branch, options = {}) {
+      currentActionBranch = branch === 'transferred' ? 'transferred' : 'not_transferred';
       const btnSafe = document.getElementById('branchBtnSafe');
       const btnEmerg = document.getElementById('branchBtnEmergency');
       const panelSafe = document.getElementById('branchNotTransferred');
       const panelEmerg = document.getElementById('branchTransferred');
 
-      if (branch === 'transferred') {
+      if (currentActionBranch === 'transferred') {
         panelSafe.classList.add('hidden');
         panelEmerg.classList.remove('hidden');
         btnEmerg.className = 'min-h-[46px] px-4 py-2.5 rounded-xl border border-red-600 bg-red-600 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer';
@@ -3114,6 +3247,7 @@
         btnSafe.className = 'min-h-[46px] px-4 py-2.5 rounded-xl border border-slate-900 bg-slate-900 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer';
         btnEmerg.className = 'min-h-[46px] px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 text-red-800 hover:bg-red-100 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer';
       }
+      if (!options?.skipSave) saveScannerSession();
       lucide.createIcons();
     }
 
@@ -3122,13 +3256,14 @@
         cb.checked = false;
         cb.nextElementSibling?.classList.remove('line-through', 'text-slate-400');
       });
-      updateChecklistProgress();
+      updateChecklistProgress(null, true);
       document.getElementById('docResultBox').classList.add('hidden');
       document.getElementById('docErrorBox').classList.add('hidden');
+      document.getElementById('docTitlePreview').textContent = '';
       document.getElementById('docContentTextarea').value = '';
     }
 
-    function updateChecklistProgress(checkboxEl = null) {
+    function updateChecklistProgress(checkboxEl = null, skipSave = false) {
       if (checkboxEl) {
         const span = checkboxEl.nextElementSibling;
         if (span) {
@@ -3153,6 +3288,26 @@
         progressLabel.className = 'px-2.5 py-0.5 rounded-full bg-white border border-red-200 text-xs font-bold text-red-700';
         progressBar.className = 'h-full bg-red-600 rounded-full transition-all duration-300';
       }
+      if (!skipSave) saveScannerSession();
+    }
+
+    function showDocErrorWithRetry(message, docType) {
+      const errorBox = document.getElementById('docErrorBox');
+      if (!errorBox) return;
+      errorBox.innerHTML = '';
+      const wrap = document.createElement('div');
+      wrap.className = 'flex flex-wrap items-center justify-between gap-2';
+      const msgSpan = document.createElement('span');
+      msgSpan.textContent = message;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'px-3 h-[30px] rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shrink-0 cursor-pointer';
+      retryBtn.textContent = currentLang === 'en' ? 'Retry' : 'Thử lại';
+      retryBtn.onclick = () => generateDoc(docType);
+      wrap.appendChild(msgSpan);
+      wrap.appendChild(retryBtn);
+      errorBox.appendChild(wrap);
+      errorBox.classList.remove('hidden');
     }
 
     async function generateDoc(docType) {
@@ -3182,19 +3337,22 @@
           })
         });
         const data = await response.json().catch(() => null);
-        if (!response.ok) {
-          errorBox.textContent = data?.detail || 'Error';
-          errorBox.classList.remove('hidden');
+        if (!response.ok || !data?.document_content) {
+          const errMsg = data?.detail || (currentLang === 'en' ? 'Could not draft document right now.' : 'Không thể soạn đơn lúc này, vui lòng thử lại.');
+          showDocErrorWithRetry(errMsg, docType);
+          showToast(errMsg, 'error');
           return;
         }
         document.getElementById('docTitlePreview').textContent = data.document_title || '';
         document.getElementById('docContentTextarea').value = data.document_content || '';
         resultBox.classList.remove('hidden');
+        saveScannerSession();
         showToast(t('toast.doc_done'), 'success');
       } catch (err) {
         console.error(err);
-        errorBox.textContent = currentLang === 'en' ? 'Connection error while drafting document.' : 'Không thể kết nối máy chủ để soạn đơn.';
-        errorBox.classList.remove('hidden');
+        const connMsg = currentLang === 'en' ? 'Connection error while drafting document.' : 'Không thể kết nối máy chủ để soạn đơn.';
+        showDocErrorWithRetry(connMsg, docType);
+        showToast(connMsg, 'error');
       } finally {
         loadingBox.classList.add('hidden');
         btnPolice.disabled = false;
@@ -4166,6 +4324,12 @@
       document.getElementById('evidenceText')?.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); analyzeEvidence(); }
       });
+
+      document.getElementById('docContentTextarea')?.addEventListener('input', () => {
+        saveScannerSession();
+      });
+
+      restoreScannerSession();
 
       window.addEventListener('paste', (event) => {
         const items = event.clipboardData?.items;
